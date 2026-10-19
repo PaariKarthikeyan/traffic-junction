@@ -9,22 +9,24 @@ import java.awt.Color;
 public class Vehicle {
 
     public enum Type {
-        CAR("Sedan Car", 20, 10, 95, 55, 100, 1.8, false),
-        BIKE("Motorbike", 13, 5, 105, 80, 110, 0.8, false),
-        CYCLE("Bicycle", 10, 4, 38, 30, 75, 0.0, false),
-        TAXI("Taxi Cab", 20, 10, 95, 60, 100, 1.8, false),
-        BUS("City Bus", 38, 12, 75, 35, 70, 3.5, false),
-        TRUCK("Cargo Truck", 36, 12, 70, 30, 65, 4.0, false),
-        POLICE("Police Cruiser", 21, 10, 125, 85, 120, 2.2, true),
-        AMBULANCE("Ambulance", 25, 11, 120, 75, 115, 2.5, true),
-        FIRE_TRUCK("Fire Engine", 38, 12, 110, 65, 100, 4.5, true);
+        CAR("Sedan Car", "🚗", 20, 10, 95, 55, 100, 1.8, false),
+        BIKE("Motorbike", "🏍️", 13, 5, 105, 80, 110, 0.8, false),
+        CYCLE("Bicycle", "🚲", 10, 4, 38, 30, 75, 0.0, false),
+        TAXI("Taxi Cab", "🚕", 20, 10, 95, 60, 100, 1.8, false),
+        BUS("City Bus", "🚌", 38, 12, 75, 35, 70, 3.5, false),
+        TRUCK("Cargo Truck", "🚚", 36, 12, 70, 30, 65, 4.0, false),
+        POLICE("Police Cruiser", "🚓", 21, 10, 125, 85, 120, 2.2, true),
+        AMBULANCE("Ambulance", "🚑", 25, 11, 120, 75, 115, 2.5, true),
+        FIRE_TRUCK("Fire Engine", "🚒", 38, 12, 110, 65, 100, 4.5, true);
 
         public final String label;
+        public final String icon;
         public final double length, width, maxSpeed, accel, decel, co2Rate;
         public final boolean isEmergency;
 
-        Type(String label, double l, double w, double ms, double acc, double dec, double co2, boolean em) {
+        Type(String label, String icon, double l, double w, double ms, double acc, double dec, double co2, boolean em) {
             this.label = label;
+            this.icon = icon;
             this.length = l;
             this.width = w;
             this.maxSpeed = ms;
@@ -50,6 +52,11 @@ public class Vehicle {
     public double accidentAngle = 0;
     public boolean isClearing = false;
     public Simulation.Accident targetAccident = null;
+    public boolean boosted = false;
+
+    public double getSpeedKmH() {
+        return Math.round(v * 1.5 * 10.0) / 10.0;
+    }
 
     public Vehicle(Route r, boolean emergency) {
         this(r, emergency ? Type.AMBULANCE : Type.CAR);

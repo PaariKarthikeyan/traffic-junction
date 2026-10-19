@@ -30,8 +30,38 @@ public class Simulation {
     private double pt;
     private final Random rnd = new Random();
 
+    public enum FlowState { RUNNING, PAUSED, STOPPED }
+    public FlowState flowState = FlowState.RUNNING;
+
+    public static class IncidentAlert {
+        public final long id = System.nanoTime();
+        public final String title;
+        public final String description;
+        public final double worldX, worldY;
+        public final java.awt.Color color;
+        public final String type;
+        public double remainingDuration = 7.0; // Seconds to display banner
+        public java.awt.geom.Rectangle2D clickBounds = null;
+
+        public IncidentAlert(String title, String description, double wx, double wy, java.awt.Color color, String type) {
+            this.title = title;
+            this.description = description;
+            this.worldX = wx;
+            this.worldY = wy;
+            this.color = color;
+            this.type = type;
+        }
+    }
+
+    public final List<IncidentAlert> activeAlerts = new ArrayList<>();
+    public final List<String> alertHistory = new ArrayList<>();
+    public boolean autoAccidentsEnabled = true;
+    public double autoAccidentInterval = 28.0; // Seconds between auto accidents
+    public double autoAccidentTimer = 0.0;
+
     public static class Accident {
         public final Vehicle victim;
+        public Vehicle secondVictim = null;
         public final int arm;
         public final int lane;
         public final double s;
@@ -39,6 +69,7 @@ public class Simulation {
         public boolean responderArrived = false;
         public double clearanceTimer = 0.0;
         public boolean cleared = false;
+        public String reason = "Traffic Incident";
 
         public Accident(Vehicle victim, int arm, int lane, double s) {
             this.victim = victim;
@@ -268,26 +299,219 @@ public class Simulation {
         return false;
     }
 
-    // ── Accident Trigger & Emergency Clearance Logic ──
+    // ── Accident Trigger, Collisions & Emergency Clearance Logic ──
+
+    public void addAlert(String title, String desc, double wx, double wy, java.awt.Color color, String type) {
+        IncidentAlert alert = new IncidentAlert(title, desc, wx, wy, color, type);
+        activeAlerts.add(alert);
+        while (activeAlerts.size() > 4) activeAlerts.remove(0);
+
+        java.time.LocalTime now = java.time.LocalTime.now();
+        String timeStr = String.format("%02d:%02d:%02d", now.getHour(), now.getMinute(), now.getSecond());
+        alertHistory.add(0, "[" + timeStr + "] " + title + ": " + desc);
+        while (alertHistory.size() > 30) alertHistory.remove(alertHistory.size() - 1);
+    }
+
+    public boolean triggerCollision(Vehicle v1, Vehicle v2, String reason) {
+        if (v1 == null) return false;
+        v1.isAccident = true;
+        v1.accidentAngle = (rnd.nextDouble() * 0.44 - 0.22);
+        v1.v = 0;
+
+        if (v2 != null) {
+            v2.isAccident = true;
+            v2.accidentAngle = (rnd.nextDouble() * 0.44 - 0.22);
+            v2.v = 0;
+        }
+
+        Accident acc = new Accident(v1, v1.route.from, v1.route.lane, v1.s);
+        acc.secondVictim = v2;
+        acc.reason = reason;
+        accidents.add(acc);
+        dispatchResponder(acc);
+
+        String loc = "Arm " + (v1.route.from + 1) + " (Lane " + (v1.route.lane + 1) + ")";
+        String v2Str = (v2 != null) ? " & " + v2.type.label + " #" + v2.id : "";
+        String desc = reason + " on " + loc + " involving " + v1.type.label + " #" + v1.id + v2Str + ". Emergency units dispatched!";
+        addAlert("CRITICAL COLLISION DETECTED", desc, v1.x, v1.y, new java.awt.Color(239, 68, 68), "COLLISION");
+        return true;
+    }
+
+    public boolean triggerAccident(Vehicle v, String reason) {
+        if (v == null || v.isAccident) return false;
+        v.isAccident = true;
+        v.accidentAngle = (rnd.nextDouble() - 0.5) * 0.45;
+        v.v = 0;
+
+        Accident acc = new Accident(v, v.route.from, v.route.lane, v.s);
+        acc.reason = reason;
+        accidents.add(acc);
+        dispatchResponder(acc);
+
+        String loc = "Arm " + (v.route.from + 1) + " (Lane " + (v.route.lane + 1) + ")";
+        String desc = reason + " on " + loc + " involving " + v.type.label + " #" + v.id + ". Lane blocked!";
+        addAlert("ACCIDENT OCCURRED", desc, v.x, v.y, new java.awt.Color(245, 158, 11), "ACCIDENT");
+        return true;
+    }
 
     public boolean triggerAccident() {
         Vehicle cand = null;
         for (Vehicle v : vehicles) {
-            if (!v.emergency && !v.isAccident && v.s > 100 && v.s < v.route.gate - 140) {
+            if (!v.emergency && !v.isAccident && !v.isClearing && v.s > 80 && v.s < v.route.gate - 90) {
                 cand = v;
                 break;
             }
         }
+        if (cand == null && !vehicles.isEmpty()) {
+            for (Vehicle v : vehicles) {
+                if (!v.emergency && !v.isAccident && !v.isClearing) {
+                    cand = v;
+                    break;
+                }
+            }
+        }
         if (cand == null) return false;
+        return triggerAccident(cand, "Hazardous Vehicle Crash");
+    }
 
-        cand.isAccident = true;
-        cand.accidentAngle = (rnd.nextDouble() - 0.5) * 0.45;
-        cand.v = 0;
+    public void generateAutoAccident() {
+        if (vehicles.size() < 2) return;
+        // Scenario 1: Tailgate rear-end collision (leader and follower in same arm & lane)
+        if (rnd.nextDouble() < 0.65) {
+            for (Vehicle follower : vehicles) {
+                if (follower.emergency || follower.isAccident || follower.isClearing) continue;
+                for (Vehicle leader : vehicles) {
+                    if (leader == follower || leader.emergency || leader.isAccident || leader.isClearing) continue;
+                    if (follower.route.from == leader.route.from && follower.route.lane == leader.route.lane) {
+                        double gap = (leader.s - follower.s) - (leader.length + follower.length) / 2.0;
+                        if (gap > 2 && gap < 65 && leader.s < leader.route.gate - 30 && follower.s > 40) {
+                            // Tailgate impact!
+                            follower.s = Math.max(follower.s, leader.s - (leader.length + follower.length) / 2.0 - 1.0);
+                            double[] p = follower.route.at(follower.s);
+                            follower.x = p[0]; follower.y = p[1];
+                            triggerCollision(leader, follower, "Distracted Driving Rear-End Collision");
+                            return;
+                        }
+                    }
+                }
+            }
+        }
 
-        Accident acc = new Accident(cand, cand.route.from, cand.route.lane, cand.s);
-        accidents.add(acc);
-        dispatchResponder(acc);
-        return true;
+        // Scenario 2: Single vehicle blowout / mechanical breakdown / stall
+        for (Vehicle v : vehicles) {
+            if (!v.emergency && !v.isAccident && !v.isClearing && v.s > 60 && v.s < v.route.gate - 60) {
+                String[] causes = {"Severe Engine Fire & Blowout", "Sudden Brake Lock & Spinout", "Tire Shredding & Loss of Control"};
+                triggerAccident(v, causes[rnd.nextInt(causes.length)]);
+                return;
+            }
+        }
+    }
+
+    public void deleteVehicle(Vehicle v) {
+        if (v == null) return;
+        vehicles.remove(v);
+
+        // Check if v was in an active accident
+        for (Iterator<Accident> it = accidents.iterator(); it.hasNext();) {
+            Accident acc = it.next();
+            if (acc.victim == v || acc.secondVictim == v) {
+                if (acc.victim == v && acc.secondVictim != null) {
+                    // One victim remains
+                    acc.cleared = false;
+                } else {
+                    acc.cleared = true;
+                    if (acc.responder != null) {
+                        acc.responder.isClearing = false;
+                        acc.responder.targetAccident = null;
+                        acc.responder.v = 28;
+                    }
+                    accidentsCleared++;
+                    it.remove();
+                }
+            } else if (acc.responder == v) {
+                acc.responder = null;
+                acc.responderArrived = false;
+                dispatchResponder(acc);
+            }
+        }
+        addAlert("VEHICLE REMOVED", v.type.label + " #" + v.id + " manually removed from simulation.",
+            v.x, v.y, new java.awt.Color(148, 163, 184), "MANUAL");
+    }
+
+    public boolean changeVehicleLane(Vehicle v, int targetLane) {
+        if (v == null || targetLane < 0 || targetLane >= j.laneCount) return false;
+        if (v.route.lane == targetLane) return true;
+
+        // If on approach road (before junction gate)
+        if (v.s < v.route.gate - 5) {
+            Route match = null;
+            for (Route cand : j.routes) {
+                if (cand.from == v.route.from && cand.lane == targetLane) {
+                    if (cand.turn == v.route.turn) {
+                        match = cand;
+                        break;
+                    }
+                    if (match == null) match = cand;
+                }
+            }
+            if (match != null) {
+                v.route = match;
+                double[] p = match.at(v.s);
+                v.x = p[0]; v.y = p[1]; v.hx = p[2]; v.hy = p[3];
+                addAlert("LANE OVERRIDE", v.type.label + " #" + v.id + " switched to Lane " + (targetLane + 1) + ".",
+                    v.x, v.y, new java.awt.Color(56, 189, 248), "OVERRIDE");
+                return true;
+            }
+        }
+        // If on exit road (after junction gate)
+        else if (v.s > v.route.length() - v.route.gate + 5) {
+            Route match = null;
+            for (Route cand : j.routes) {
+                if (cand.to == v.route.to && cand.lane == targetLane) {
+                    match = cand;
+                    break;
+                }
+            }
+            if (match != null) {
+                v.route = match;
+                double[] p = match.at(v.s);
+                v.x = p[0]; v.y = p[1]; v.hx = p[2]; v.hy = p[3];
+                addAlert("LANE OVERRIDE", v.type.label + " #" + v.id + " switched to Lane " + (targetLane + 1) + ".",
+                    v.x, v.y, new java.awt.Color(56, 189, 248), "OVERRIDE");
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public void brakeVehicle(Vehicle v) {
+        if (v == null) return;
+        v.v = 0;
+        v.breakdown = 7.0; // full stop for 7 seconds
+        addAlert("EMERGENCY BRAKE", v.type.label + " #" + v.id + " performed emergency halt.",
+            v.x, v.y, new java.awt.Color(245, 158, 11), "OVERRIDE");
+    }
+
+    public void boostVehicle(Vehicle v) {
+        if (v == null) return;
+        v.breakdown = 0;
+        v.boosted = true;
+        v.v = Math.min(130, v.type.maxSpeed * 1.5);
+        addAlert("NITRO BOOST", v.type.label + " #" + v.id + " accelerated with speed boost!",
+            v.x, v.y, new java.awt.Color(16, 185, 129), "OVERRIDE");
+    }
+
+    public void clearAllVehicles() {
+        vehicles.clear();
+        accidents.clear();
+        activeAlerts.clear();
+        Arrays.fill(queue, 0);
+        Arrays.fill(armCount, 0);
+        out = 0;
+        sumWait = 0;
+        co2 = 0;
+        addAlert("SIMULATION RESET", "All vehicles and incidents cleared.", 0, 0,
+            new java.awt.Color(148, 163, 184), "SYSTEM");
     }
 
     public void dispatchResponder(Accident acc) {
@@ -470,9 +694,42 @@ public class Simulation {
             }
         }
 
-        // Random spontaneous minor accidents (rare - realistic frequency)
-        if (rnd.nextDouble() < rate * dt * 0.0004 && accidents.isEmpty()) {
-            triggerAccident();
+        // Progress active incident alerts display timer
+        for (Iterator<IncidentAlert> it = activeAlerts.iterator(); it.hasNext();) {
+            IncidentAlert a = it.next();
+            a.remainingDuration -= dt;
+            if (a.remainingDuration <= 0) it.remove();
+        }
+
+        // Automatic Accident & Collision Generation (runs automatically!)
+        if (autoAccidentsEnabled) {
+            autoAccidentTimer += dt;
+            if (autoAccidentTimer >= autoAccidentInterval) {
+                autoAccidentTimer = 0;
+                if (accidents.size() < 2) {
+                    generateAutoAccident();
+                }
+            }
+        }
+
+        // Physical collision check: detect actual physical overlap between moving vehicles
+        int vCount = vehicles.size();
+        for (int i = 0; i < vCount; i++) {
+            Vehicle v1 = vehicles.get(i);
+            if (v1.isAccident || v1.isClearing || v1.emergency) continue;
+            for (int k = i + 1; k < vCount; k++) {
+                Vehicle v2 = vehicles.get(k);
+                if (v2.isAccident || v2.isClearing || v2.emergency) continue;
+                double dist = Math.hypot(v1.x - v2.x, v1.y - v2.y);
+                if (dist < (v1.length + v2.length) * 0.38) {
+                    double dx = v2.x - v1.x, dy = v2.y - v1.y;
+                    double lat = Math.abs(-dx * v1.hy + dy * v1.hx);
+                    if (lat < (v1.width + v2.width) * 0.45) {
+                        triggerCollision(v1, v2, "Direct Collision Impact");
+                        break;
+                    }
+                }
+            }
         }
 
         // Handle Active Accidents & Emergency Clearance
@@ -490,10 +747,18 @@ public class Simulation {
                         if (acc.clearanceTimer >= 4.5) {
                             acc.cleared = true;
                             vehicles.remove(acc.victim); // Towed away
+                            if (acc.secondVictim != null) {
+                                vehicles.remove(acc.secondVictim);
+                            }
                             acc.responder.isClearing = false;
                             acc.responder.targetAccident = null;
                             acc.responder.v = 28;
                             accidentsCleared++;
+
+                            String loc = "Arm " + (acc.arm + 1) + " (Lane " + (acc.lane + 1) + ")";
+                            addAlert("ACCIDENT CLEARED", "Incident on " + loc + " cleared by emergency crew. Lane reopened.",
+                                acc.victim.x, acc.victim.y, new java.awt.Color(16, 185, 129), "RESOLVED");
+
                             it.remove();
                         }
                     }

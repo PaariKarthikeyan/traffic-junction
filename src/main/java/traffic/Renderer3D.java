@@ -47,9 +47,11 @@ public class Renderer3D {
     private static final double[] SUN = {-0.48, -0.56, 0.67};
 
     // ── Curated Color Palette ──
+    public static final Color COLOR_THEME_BROWN = new Color(0x58, 0x37, 0x14); // #583714 Warm Espresso Brown
+    public static final Color COLOR_THEME_GOLD  = new Color(0xFF, 0xEB, 0x97); // #FFEB97 Warm Champagne Gold
     private static final Color GRASS_TOP       = new Color(42, 125, 68);
-    private static final Color DIORAMA_DIRT    = new Color(74, 52, 38);
-    private static final Color DIORAMA_STONE   = new Color(52, 48, 45);
+    private static final Color DIORAMA_DIRT    = new Color(0x58, 0x37, 0x14); // #583714
+    private static final Color DIORAMA_STONE   = new Color(48, 30, 12);
     private static final Color ROAD_BASE       = new Color(44, 48, 56);
     private static final Color FOOTPATH_PAVE   = new Color(175, 182, 194);
     private static final Color ROAD_CURB_TOP   = new Color(195, 202, 214);
@@ -68,6 +70,7 @@ public class Renderer3D {
 
     // ── HUD Buttons ──
     private final List<HudButton> hudButtons = new ArrayList<>();
+    private HudButton btnIso, btnCinema, btn2D, btnOrbit, btnReset;
 
     public Renderer3D() {
         initHudButtons();
@@ -75,18 +78,17 @@ public class Renderer3D {
 
     private void initHudButtons() {
         hudButtons.clear();
-        int btnW = 86, btnH = 24, spacing = 6;
-        int bx = 20, by = 48;
+        btnIso = new HudButton(0, 0, 106, 28, "3D Isometric", UiIcon.Type.CAMERA, () -> setPreset(CameraPreset.ISOMETRIC));
+        btnCinema = new HudButton(0, 0, 108, 28, "3D Cinematic", UiIcon.Type.TARGET, () -> setPreset(CameraPreset.ANGLED));
+        btn2D = new HudButton(0, 0, 96, 28, "Top-Down 2D", UiIcon.Type.JUNCTION, () -> setPreset(CameraPreset.TOP_DOWN));
+        btnOrbit = new HudButton(0, 0, 90, 28, "Orbit: OFF", UiIcon.Type.RESET, () -> toggleOrbit());
+        btnReset = new HudButton(0, 0, 84, 28, "Reset View", UiIcon.Type.FLOW, () -> resetCamera());
 
-        hudButtons.add(new HudButton(bx, by, btnW, btnH, "3D Iso", () -> setPreset(CameraPreset.ISOMETRIC)));
-        bx += btnW + spacing;
-        hudButtons.add(new HudButton(bx, by, btnW, btnH, "3D Angle", () -> setPreset(CameraPreset.ANGLED)));
-        bx += btnW + spacing;
-        hudButtons.add(new HudButton(bx, by, btnW, btnH, "Top-Down", () -> setPreset(CameraPreset.TOP_DOWN)));
-        bx += btnW + spacing;
-        hudButtons.add(new HudButton(bx, by, btnW, btnH, "Orbit: OFF", () -> toggleOrbit()));
-        bx += btnW + spacing;
-        hudButtons.add(new HudButton(bx, by, btnW, btnH, "Reset Cam", () -> resetCamera()));
+        hudButtons.add(btnIso);
+        hudButtons.add(btnCinema);
+        hudButtons.add(btn2D);
+        hudButtons.add(btnOrbit);
+        hudButtons.add(btnReset);
     }
 
     public void setPreset(CameraPreset preset) {
@@ -105,15 +107,71 @@ public class Renderer3D {
     }
 
     private void updateOrbitButtonText() {
-        for (HudButton b : hudButtons) {
-            if (b.label.startsWith("Orbit:")) {
-                b.label = "Orbit: " + (autoOrbit ? "ON" : "OFF");
-            }
+        if (btnOrbit != null) {
+            btnOrbit.label = autoOrbit ? "Orbit: ON" : "Orbit: OFF";
         }
     }
 
     public void resetCamera() {
         setPreset(CameraPreset.ISOMETRIC);
+    }
+
+    // ── Vehicle Selection & Alerts State ──
+    public interface VehicleSelectListener {
+        void onVehicleSelected(Vehicle v, int screenX, int screenY);
+    }
+    public VehicleSelectListener vehicleSelectListener = null;
+    public Vehicle selectedVehicle = null;
+    public Simulation currentSim = null;
+
+    public static class AlertClickArea {
+        public Rectangle bounds;
+        public Simulation.IncidentAlert alert;
+        public boolean isViewCrash;
+        public AlertClickArea(Rectangle bounds, Simulation.IncidentAlert alert, boolean isViewCrash) {
+            this.bounds = bounds; this.alert = alert; this.isViewCrash = isViewCrash;
+        }
+    }
+    public final List<AlertClickArea> alertClickAreas = new ArrayList<>();
+    private int pressX, pressY;
+    private boolean didDrag = false;
+
+    public void focusOn(double wx, double wy, int width, int height) {
+        double cosY = Math.cos(yaw);
+        double sinY = Math.sin(yaw);
+        double rx = wx * cosY - wy * sinY;
+        double ry = wx * sinY + wy * cosY;
+        double baseScale = Math.min(width, height) / 1520.0;
+        double s = baseScale * zoom;
+
+        panX = -rx * s;
+        panY = ry * Math.sin(pitch) * s;
+    }
+
+    public Vehicle pickVehicle(int mouseX, int mouseY, int width, int height, Simulation sim) {
+        if (sim == null || sim.vehicles.isEmpty()) return null;
+        double cx = width / 2.0;
+        double cy = height / 2.0 + 20.0;
+        double baseScale = Math.min(width, height) / 1520.0;
+
+        Vehicle best = null;
+        double minScreenDistSq = 32 * 32; // 32px detection radius
+        double lowestDepth = 1e9;
+
+        for (Vehicle v : sim.vehicles) {
+            ScreenPt pt = project(v.x, v.y, 4.0, cx, cy, baseScale);
+            double dx = mouseX - pt.sx;
+            double dy = mouseY - pt.sy;
+            double distSq = dx * dx + dy * dy;
+            if (distSq < minScreenDistSq) {
+                if (pt.depth < lowestDepth) {
+                    lowestDepth = pt.depth;
+                    minScreenDistSq = distSq;
+                    best = v;
+                }
+            }
+        }
+        return best;
     }
 
     public void attachControls(JComponent canvas) {
@@ -122,8 +180,12 @@ public class Renderer3D {
             public void mousePressed(MouseEvent e) {
                 lastMouseX = e.getX();
                 lastMouseY = e.getY();
+                pressX = e.getX();
+                pressY = e.getY();
+                didDrag = false;
                 dragButton = e.getButton();
 
+                // 1. Check Top Bar HUD Buttons
                 for (HudButton btn : hudButtons) {
                     if (btn.contains(e.getX(), e.getY())) {
                         btn.action.run();
@@ -131,22 +193,52 @@ public class Renderer3D {
                         return;
                     }
                 }
+
+                // 2. Check Alert Banner Buttons (View Site)
+                for (AlertClickArea area : alertClickAreas) {
+                    if (area.bounds.contains(e.getX(), e.getY())) {
+                        if (area.isViewCrash) {
+                            focusOn(area.alert.worldX, area.alert.worldY, canvas.getWidth(), canvas.getHeight());
+                            canvas.repaint();
+                            return;
+                        }
+                    }
+                }
+
                 canvas.requestFocusInWindow();
             }
 
             @Override
             public void mouseReleased(MouseEvent e) {
                 dragButton = 0;
+                // If click was on the top bar, ignore 3D vehicle selection
+                if (pressY <= 48) return;
+
+                // If it was a click without significant dragging (< 5px)
+                if (!didDrag && Math.hypot(e.getX() - pressX, e.getY() - pressY) < 5) {
+                    if (currentSim != null) {
+                        Vehicle picked = pickVehicle(e.getX(), e.getY(), canvas.getWidth(), canvas.getHeight(), currentSim);
+                        selectedVehicle = picked;
+                        if (vehicleSelectListener != null) {
+                            vehicleSelectListener.onVehicleSelected(picked, e.getX(), e.getY());
+                        }
+                        canvas.repaint();
+                    }
+                }
             }
         });
 
         canvas.addMouseMotionListener(new MouseMotionAdapter() {
             @Override
             public void mouseDragged(MouseEvent e) {
+                if (pressY <= 48) return; // Ignore drag if initiated on top bar
                 int dx = e.getX() - lastMouseX;
                 int dy = e.getY() - lastMouseY;
                 lastMouseX = e.getX();
                 lastMouseY = e.getY();
+                if (Math.hypot(e.getX() - pressX, e.getY() - pressY) > 4) {
+                    didDrag = true;
+                }
 
                 if (SwingUtilities.isRightMouseButton(e) || (dragButton == MouseEvent.BUTTON3)) {
                     panX += dx;
@@ -157,6 +249,29 @@ public class Renderer3D {
                     pitch = Math.max(Math.toRadians(12.0), Math.min(Math.toRadians(90.0), pitch));
                 }
                 canvas.repaint();
+            }
+
+            @Override
+            public void mouseMoved(MouseEvent e) {
+                boolean overInteractive = false;
+                for (HudButton btn : hudButtons) {
+                    if (btn.contains(e.getX(), e.getY())) {
+                        if (!btn.hovered) {
+                            btn.hovered = true;
+                            canvas.repaint();
+                        }
+                        overInteractive = true;
+                    } else if (btn.hovered) {
+                        btn.hovered = false;
+                        canvas.repaint();
+                    }
+                }
+                for (AlertClickArea area : alertClickAreas) {
+                    if (area.bounds.contains(e.getX(), e.getY())) {
+                        overInteractive = true;
+                    }
+                }
+                canvas.setCursor(Cursor.getPredefinedCursor(overInteractive ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
             }
         });
 
@@ -209,6 +324,7 @@ public class Renderer3D {
     // ── Main Render Entry Point ──
 
     public void render(Graphics2D g, int width, int height, Simulation sim) {
+        this.currentSim = sim;
         if (autoOrbit) {
             yaw += 0.004;
         }
@@ -303,14 +419,17 @@ public class Renderer3D {
 
         // 5. Draw Modern Glassmorphic HUD & Compass
         drawHUD(g, width, height, sim);
+
+        // 6. Draw On-Screen Incident & Collision Alert Banners
+        drawAlertBanners(g, width, height, sim);
     }
 
     // ── Background & Diorama Base ──
 
     private void drawBackground(Graphics2D g, int w, int h) {
         GradientPaint gp = new GradientPaint(
-            0, 0, new Color(18, 26, 44),
-            0, h, new Color(10, 14, 26)
+            0, 0, new Color(42, 28, 14),
+            0, h, new Color(22, 14, 7)
         );
         g.setPaint(gp);
         g.fillRect(0, 0, w, h);
@@ -795,6 +914,59 @@ public class Renderer3D {
         if (v.isAccident) {
             drawAccidentScene3D(g, v, vx, vy, fwdX, fwdY, px, py, len, wid, cx, cy, scale);
         }
+
+        // Selection Highlight (Pulsing cyan ground ring & floating 3D badge)
+        if (v == selectedVehicle) {
+            drawSelectionHighlight(g, v, vx, vy, len, wid, heading, cx, cy, scale);
+        }
+    }
+
+    private void drawSelectionHighlight(Graphics2D g, Vehicle v, double vx, double vy,
+                                       double len, double wid, double heading,
+                                       double cx, double cy, double scale) {
+        long t = System.currentTimeMillis();
+        double pulse = 0.5 + 0.5 * Math.sin(t * 0.007);
+        int alphaRing = (int) (140 + 90 * pulse);
+
+        // Ground Glowing Ring in Champagne Gold (#FFEB97)
+        ScreenPt center = project(vx, vy, 0.4, cx, cy, scale);
+        int rW = (int) ((len + 16) * scale * zoom);
+        int rH = (int) ((wid + 14) * scale * zoom * Math.sin(pitch));
+        g.setColor(new Color(0xFF, 0xEB, 0x97, (int) (40 + 30 * pulse)));
+        g.fillOval((int) center.sx - rW / 2, (int) center.sy - rH / 2, rW, rH);
+        g.setColor(new Color(0xFF, 0xEB, 0x97, alphaRing));
+        g.setStroke(new BasicStroke(2.2f));
+        g.drawOval((int) center.sx - rW / 2, (int) center.sy - rH / 2, rW, rH);
+
+        // 3D Floating Target Tag above vehicle
+        double tagZ = 12.0 + (v.type == Vehicle.Type.BUS || v.type == Vehicle.Type.TRUCK ? 6.0 : 0.0);
+        ScreenPt tagPt = project(vx, vy, tagZ, cx, cy, scale);
+
+        int hoverY = (int) (tagPt.sy - 18 - 4 * pulse);
+        String tagText = v.type.label + " #" + v.id + " (" + v.getSpeedKmH() + " km/h)";
+        g.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        FontMetrics fm = g.getFontMetrics();
+        int strW = fm.stringWidth(tagText);
+        int pad = 10;
+        int badgeW = strW + pad * 2;
+        int badgeH = 22;
+        int badgeX = (int) tagPt.sx - badgeW / 2;
+        int badgeY = hoverY - badgeH;
+
+        // Shadow
+        g.setColor(new Color(0, 0, 0, 120));
+        g.fillRoundRect(badgeX + 2, badgeY + 2, badgeW, badgeH, 8, 8);
+
+        // Pill background in Espresso (#583714) with Gold Border (#FFEB97)
+        g.setColor(new Color(0x58, 0x37, 0x14, 245));
+        g.fillRoundRect(badgeX, badgeY, badgeW, badgeH, 8, 8);
+        g.setColor(new Color(0xFF, 0xEB, 0x97, 230));
+        g.setStroke(new BasicStroke(1.4f));
+        g.drawRoundRect(badgeX, badgeY, badgeW, badgeH, 8, 8);
+
+        // Text in Champagne Gold (#FFEB97)
+        g.setColor(new Color(0xFF, 0xEB, 0x97));
+        g.drawString(tagText, badgeX + pad, badgeY + 15);
     }
 
     private void drawCar3D(Graphics2D g, Vehicle v, double vx, double vy,
@@ -1120,6 +1292,33 @@ public class Renderer3D {
             drawBox3D(g, coneX, coneY, 0.4, 2.0, 2.0, 3.8, 0,
                 new Color(255, 109, 0), new Color(200, 70, 0), cx, cy, scale);
         }
+
+        // 4. Floating 3D Warning Beacon
+        ScreenPt crashPt = project(vx, vy, 16.0, cx, cy, scale);
+        long curTime = System.currentTimeMillis();
+        boolean beaconFlash = ((curTime / 300) % 2 == 0);
+        int bSize = 22;
+        int bx = (int) crashPt.sx;
+        int by = (int) crashPt.sy - 14;
+
+        g.setColor(beaconFlash ? new Color(239, 68, 68, 230) : new Color(245, 158, 11, 230));
+        g.fillOval(bx - bSize / 2, by - bSize / 2, bSize, bSize);
+        g.setColor(Color.WHITE);
+        g.setStroke(new BasicStroke(1.8f));
+        g.drawOval(bx - bSize / 2, by - bSize / 2, bSize, bSize);
+
+        g.setColor(Color.WHITE);
+        g.setStroke(new BasicStroke(2.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawLine(bx, by - 5, bx, by + 1);
+        g.fillOval(bx - 1, by + 4, 3, 3);
+
+        String accText = "CRASH SITE";
+        g.setFont(new Font("Segoe UI", Font.BOLD, 9));
+        int tw = g.getFontMetrics().stringWidth(accText);
+        g.setColor(new Color(15, 23, 42, 220));
+        g.fillRoundRect(bx - tw / 2 - 4, by + 14, tw + 8, 14, 4, 4);
+        g.setColor(new Color(254, 202, 202));
+        g.drawString(accText, bx - tw / 2, by + 24);
     }
 
     private void draw4Wheels(Graphics2D g, double vx, double vy, double hx, double hy,
@@ -1728,58 +1927,228 @@ public class Renderer3D {
     // ── HUD Overlay & Navigation Compass ──
 
     private void drawHUD(Graphics2D g, int width, int height, Simulation sim) {
-        int hudW = 490;
-        int hudH = 82;
-        g.setColor(new Color(15, 20, 32, 215));
-        g.fillRoundRect(12, 10, hudW, hudH, 12, 12);
-        g.setColor(new Color(60, 80, 120, 160));
+        int barH = 48;
+
+        // 1. Full-width glassmorphic top header bar spanning (0, 0) to (width, barH)
+        GradientPaint barGrad = new GradientPaint(
+            0, 0, new Color(34, 20, 8, 252),
+            0, barH, new Color(20, 12, 5, 252)
+        );
+        g.setPaint(barGrad);
+        g.fillRect(0, 0, width, barH);
+
+        // Bottom border line & subtle champagne gold highlight
+        g.setColor(new Color(138, 92, 42, 180));
         g.setStroke(new BasicStroke(1.2f));
-        g.drawRoundRect(12, 10, hudW, hudH, 12, 12);
+        g.drawLine(0, barH, width, barH);
+        g.setColor(new Color(0xFF, 0xEB, 0x97, 45));
+        g.drawLine(0, barH + 1, width, barH + 1);
 
-        g.setFont(new Font("SansSerif", Font.BOLD, 13));
-        g.setColor(new Color(230, 240, 255));
-        g.drawString("3D TRAFFIC SIMULATOR", 24, 30);
+        // 2. Left Section: Viewport Branding Emblem & Mode Pill
+        UiIcon camIcon = UiIcon.get(UiIcon.Type.CAMERA, 16, new Color(0xFF, 0xEB, 0x97));
+        camIcon.paintIcon(null, g, 14, 16);
 
+        g.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        g.setColor(new Color(0xFF, 0xEB, 0x97));
+        g.drawString("3D VIEWPORT", 36, 29);
+
+        // Vertical subtle divider
+        g.setColor(new Color(95, 60, 26, 180));
+        g.drawLine(128, 12, 128, 36);
+
+        // Active Camera Mode Pill Badge
         String modeBadge = (pitch >= Math.toRadians(88)) ? "TOP-DOWN 2D" :
-                           (autoOrbit ? "3D AUTO-ORBIT" : "3D ISOMETRIC");
-        g.setFont(new Font("SansSerif", Font.BOLD, 10));
-        g.setColor(new Color(76, 201, 240));
-        g.drawString("[" + modeBadge + "]", 200, 30);
+                           (autoOrbit ? "AUTO-ORBIT" :
+                           (Math.abs(pitch - CameraPreset.ANGLED.pitch) < 0.05 ? "3D CINEMATIC" : "3D ISOMETRIC"));
+        int pillW = 90, pillH = 22, pillX = 138, pillY = 13;
+        g.setColor(new Color(55, 34, 14, 220));
+        g.fillRoundRect(pillX, pillY, pillW, pillH, 8, 8);
+        g.setColor(new Color(0xFF, 0xEB, 0x97, 100));
+        g.setStroke(new BasicStroke(1.0f));
+        g.drawRoundRect(pillX, pillY, pillW, pillH, 8, 8);
+        g.setFont(new Font("Segoe UI", Font.BOLD, 9));
+        FontMetrics fmM = g.getFontMetrics();
+        g.setColor(new Color(0xFF, 0xEB, 0x97));
+        g.drawString(modeBadge, pillX + (pillW - fmM.stringWidth(modeBadge)) / 2, pillY + (pillH + fmM.getAscent() - fmM.getDescent()) / 2);
 
-        g.setFont(new Font("SansSerif", Font.PLAIN, 11));
-        g.setColor(new Color(150, 165, 195));
-        g.drawString("Accidents: " + sim.accidents.size() + " active (" + sim.accidentsCleared + " cleared)", 300, 30);
+        // 3. Center Section: Camera Preset Options Toolbar Buttons
+        btnIso.active = (!autoOrbit && pitch < Math.toRadians(80) && Math.abs(pitch - CameraPreset.ANGLED.pitch) >= 0.05);
+        btnCinema.active = (!autoOrbit && Math.abs(pitch - CameraPreset.ANGLED.pitch) < 0.05);
+        btn2D.active = (!autoOrbit && pitch >= Math.toRadians(80));
+        btnOrbit.active = autoOrbit;
+        btnOrbit.label = autoOrbit ? "Orbit: ON" : "Orbit: OFF";
+
+        int totalBtnW = btnIso.w + btnCinema.w + btn2D.w + btnOrbit.w + btnReset.w + (4 * 6);
+        int btnStartX = Math.max(pillX + pillW + 14, (width - totalBtnW) / 2);
+        int rightTelemetryW = 280;
+        if (btnStartX + totalBtnW > width - rightTelemetryW) {
+            btnStartX = Math.max(pillX + pillW + 8, width - rightTelemetryW - totalBtnW - 8);
+        }
+
+        int curBx = btnStartX;
+        int btnY = 10;
+        int btnH = 28;
+
+        btnIso.x = curBx; btnIso.y = btnY; btnIso.h = btnH; curBx += btnIso.w + 6;
+        btnCinema.x = curBx; btnCinema.y = btnY; btnCinema.h = btnH; curBx += btnCinema.w + 6;
+        btn2D.x = curBx; btn2D.y = btnY; btn2D.h = btnH; curBx += btn2D.w + 6;
+        btnOrbit.x = curBx; btnOrbit.y = btnY; btnOrbit.h = btnH; curBx += btnOrbit.w + 6;
+        btnReset.x = curBx; btnReset.y = btnY; btnReset.h = btnH;
 
         for (HudButton btn : hudButtons) {
             btn.draw(g);
         }
 
-        drawCompass(g, width - 48, 48);
+        // 4. Right Section (Extending throughout the window towards the end):
+        // Compass at width - 28
+        drawCompass(g, width - 28, 24);
+
+        // Incidents Badge Pill
+        int incW = 92, incH = 24;
+        int incX = width - 28 - 22 - incW - 6;
+        int incY = 12;
+        boolean hasAcc = (sim != null && !sim.accidents.isEmpty());
+        g.setColor(hasAcc ? new Color(75, 20, 20, 230) : new Color(30, 46, 18, 230));
+        g.fillRoundRect(incX, incY, incW, incH, 10, 10);
+        g.setColor(hasAcc ? new Color(239, 68, 68) : new Color(16, 185, 129));
+        g.setStroke(new BasicStroke(1.0f));
+        g.drawRoundRect(incX, incY, incW, incH, 10, 10);
+        g.fillOval(incX + 8, incY + 8, 7, 7);
+        g.setFont(new Font("Segoe UI", Font.BOLD, 10));
+        g.setColor(hasAcc ? new Color(254, 202, 202) : new Color(209, 250, 229));
+        String incText = hasAcc ? (sim.accidents.size() + " Active") : "0 Incidents";
+        g.drawString(incText, incX + 20, incY + 16);
+
+        // Active Cars Badge Pill
+        int carW = 84, carH = 24;
+        int carX = incX - carW - 6;
+        int carY = 12;
+        g.setColor(new Color(45, 28, 12, 230));
+        g.fillRoundRect(carX, carY, carW, carH, 10, 10);
+        g.setColor(new Color(138, 92, 42, 180));
+        g.drawRoundRect(carX, carY, carW, carH, 10, 10);
+        UiIcon carIc = UiIcon.get(UiIcon.Type.CAR, 12, new Color(0xFF, 0xEB, 0x97));
+        carIc.paintIcon(null, g, carX + 8, carY + 6);
+        g.setFont(new Font("Segoe UI", Font.BOLD, 10));
+        g.setColor(new Color(0xFF, 0xEB, 0x97));
+        int vehCount = (sim != null) ? sim.vehicles.size() : 0;
+        g.drawString(vehCount + " Cars", carX + 24, carY + 16);
+    }
+
+    public void drawAlertBanners(Graphics2D g, int width, int height, Simulation sim) {
+        alertClickAreas.clear();
+        if (sim == null || sim.activeAlerts.isEmpty()) return;
+
+        int count = Math.min(2, sim.activeAlerts.size());
+        int bannerW = Math.min(540, width - 48);
+        int bannerH = 56;
+        int startX = (width - bannerW) / 2;
+        int startY = 58; // Below the 48px top bar
+
+        for (int i = 0; i < count; i++) {
+            Simulation.IncidentAlert alert = sim.activeAlerts.get(i);
+            int by = startY + i * (bannerH + 8);
+
+            // Card background (translucent espresso)
+            g.setColor(new Color(42, 27, 12, 240));
+            g.fillRoundRect(startX, by, bannerW, bannerH, 10, 10);
+
+            // Glowing border
+            g.setColor(alert.color);
+            g.setStroke(new BasicStroke(1.5f));
+            g.drawRoundRect(startX, by, bannerW, bannerH, 10, 10);
+
+            // Alert Icon in circular badge with vector drawing
+            int iconX = startX + 12;
+            int iconY = by + 12;
+            g.setColor(alert.color);
+            g.fillOval(iconX, iconY, 32, 32);
+
+            g.setColor(Color.WHITE);
+            g.setStroke(new BasicStroke(2.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            int cxIc = iconX + 16;
+            int cyIc = iconY + 16;
+            if ("COLLISION".equals(alert.type)) {
+                for (int p = 0; p < 8; p++) {
+                    double ang = p * Math.PI / 4.0;
+                    g.drawLine((int)(cxIc + Math.cos(ang) * 3), (int)(cyIc + Math.sin(ang) * 3),
+                               (int)(cxIc + Math.cos(ang) * 8), (int)(cyIc + Math.sin(ang) * 8));
+                }
+            } else if ("RESOLVED".equals(alert.type)) {
+                Path2D chk = new Path2D.Double();
+                chk.moveTo(cxIc - 6, cyIc);
+                chk.lineTo(cxIc - 1, cyIc + 5);
+                chk.lineTo(cxIc + 6, cyIc - 5);
+                g.draw(chk);
+            } else {
+                g.drawLine(cxIc, cyIc - 6, cxIc, cyIc + 1);
+                g.fillOval(cxIc - 1, cyIc + 4, 3, 3);
+            }
+
+            // Text
+            int textX = iconX + 42;
+            g.setFont(new Font("Segoe UI", Font.BOLD, 12));
+            g.setColor(Color.WHITE);
+            g.drawString(alert.title, textX, by + 20);
+
+            g.setFont(new Font("Segoe UI", Font.PLAIN, 11));
+            g.setColor(new Color(230, 205, 160));
+            String desc = alert.description;
+            if (desc.length() > 64) desc = desc.substring(0, 61) + "...";
+            g.drawString(desc, textX, by + 38);
+
+            // View Site Button in Espresso and Gold
+            if (alert.worldX != 0 || alert.worldY != 0) {
+                int btnW = 90, btnH = 26;
+                int btnX = startX + bannerW - btnW - 12;
+                int btnY = by + (bannerH - btnH) / 2;
+
+                g.setColor(new Color(0x58, 0x37, 0x14));
+                g.fillRoundRect(btnX, btnY, btnW, btnH, 6, 6);
+                g.setColor(new Color(0xFF, 0xEB, 0x97));
+                g.setStroke(new BasicStroke(1.2f));
+                g.drawRoundRect(btnX, btnY, btnW, btnH, 6, 6);
+
+                UiIcon eyeIc = UiIcon.get(UiIcon.Type.CAMERA, 12, new Color(0xFF, 0xEB, 0x97));
+                eyeIc.paintIcon(null, g, btnX + 8, btnY + 7);
+
+                g.setFont(new Font("Segoe UI", Font.BOLD, 10));
+                g.setColor(new Color(0xFF, 0xEB, 0x97));
+                g.drawString("View Site", btnX + 24, btnY + 17);
+
+                alertClickAreas.add(new AlertClickArea(new Rectangle(btnX, btnY, btnW, btnH), alert, true));
+            }
+
+            // Progress bar
+            double prog = Math.max(0.0, Math.min(1.0, alert.remainingDuration / 7.0));
+            g.setColor(alert.color);
+            g.fillRect(startX + 4, by + bannerH - 4, (int) ((bannerW - 8) * prog), 3);
+        }
     }
 
     private void drawCompass(Graphics2D g, int cx, int cy) {
-        int r = 26;
-        g.setColor(new Color(18, 24, 38, 200));
+        int r = 14;
+        g.setColor(new Color(42, 26, 12, 240));
         g.fillOval(cx - r, cy - r, 2 * r, 2 * r);
-        g.setColor(new Color(70, 90, 130, 180));
+        g.setColor(new Color(138, 92, 42, 220));
         g.setStroke(new BasicStroke(1.2f));
         g.drawOval(cx - r, cy - r, 2 * r, 2 * r);
 
         double rot = yaw + Math.PI / 4.0;
-        int nx = (int) (cx + Math.sin(rot) * (r - 6));
-        int ny = (int) (cy - Math.cos(rot) * (r - 6));
-        int sx = (int) (cx - Math.sin(rot) * (r - 6));
-        int sy = (int) (cy + Math.cos(rot) * (r - 6));
+        int nx = (int) (cx + Math.sin(rot) * (r - 3));
+        int ny = (int) (cy - Math.cos(rot) * (r - 3));
+        int sx = (int) (cx - Math.sin(rot) * (r - 3));
+        int sy = (int) (cy + Math.cos(rot) * (r - 3));
 
-        g.setColor(new Color(240, 50, 50));
-        g.setStroke(new BasicStroke(2.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.setColor(new Color(239, 68, 68));
+        g.setStroke(new BasicStroke(2.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         g.drawLine(cx, cy, nx, ny);
 
-        g.setColor(new Color(180, 190, 210));
+        g.setColor(new Color(230, 205, 160));
         g.drawLine(cx, cy, sx, sy);
 
-        g.setFont(new Font("SansSerif", Font.BOLD, 9));
-        g.setColor(Color.WHITE);
+        g.setFont(new Font("Segoe UI", Font.BOLD, 8));
+        g.setColor(new Color(0xFF, 0xEB, 0x97));
         g.drawString("N", nx - 3, ny - 2);
     }
 
@@ -1802,11 +2171,14 @@ public class Renderer3D {
     public static class HudButton {
         int x, y, w, h;
         String label;
+        UiIcon.Type iconType;
         Runnable action;
+        boolean hovered = false;
+        boolean active = false;
 
-        HudButton(int x, int y, int w, int h, String label, Runnable action) {
+        HudButton(int x, int y, int w, int h, String label, UiIcon.Type iconType, Runnable action) {
             this.x = x; this.y = y; this.w = w; this.h = h;
-            this.label = label; this.action = action;
+            this.label = label; this.iconType = iconType; this.action = action;
         }
 
         boolean contains(int px, int py) {
@@ -1814,17 +2186,43 @@ public class Renderer3D {
         }
 
         void draw(Graphics2D g) {
-            g.setColor(new Color(30, 42, 65, 230));
-            g.fillRoundRect(x, y, w, h, 6, 6);
-            g.setColor(new Color(76, 201, 240, 180));
-            g.setStroke(new BasicStroke(1.0f));
-            g.drawRoundRect(x, y, w, h, 6, 6);
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-            g.setFont(new Font("SansSerif", Font.BOLD, 10));
-            FontMetrics fm = g.getFontMetrics();
-            int strW = fm.stringWidth(label);
-            g.setColor(new Color(220, 235, 255));
-            g.drawString(label, x + (w - strW) / 2, y + (h + fm.getAscent() - fm.getDescent()) / 2);
+            if (active) {
+                g2.setPaint(new GradientPaint(x, y, new Color(138, 86, 32, 240), x, y + h, new Color(92, 54, 18, 240)));
+                g2.fillRoundRect(x, y, w, h, 6, 6);
+                g2.setColor(new Color(0xFF, 0xEB, 0x97));
+                g2.setStroke(new BasicStroke(1.4f));
+                g2.drawRoundRect(x, y, w, h, 6, 6);
+            } else if (hovered) {
+                g2.setColor(new Color(75, 46, 20, 240));
+                g2.fillRoundRect(x, y, w, h, 6, 6);
+                g2.setColor(new Color(0xFF, 0xEB, 0x97, 210));
+                g2.setStroke(new BasicStroke(1.0f));
+                g2.drawRoundRect(x, y, w, h, 6, 6);
+            } else {
+                g2.setColor(new Color(42, 26, 12, 210));
+                g2.fillRoundRect(x, y, w, h, 6, 6);
+                g2.setColor(new Color(110, 72, 32, 180));
+                g2.setStroke(new BasicStroke(1.0f));
+                g2.drawRoundRect(x, y, w, h, 6, 6);
+            }
+
+            int contentX = x + 7;
+            if (iconType != null) {
+                Color icColor = (active || hovered) ? new Color(0xFF, 0xEB, 0x97) : new Color(230, 205, 160);
+                UiIcon ic = UiIcon.get(iconType, 13, icColor);
+                ic.paintIcon(null, g2, contentX, y + (h - 13) / 2);
+                contentX += 16;
+            }
+
+            g2.setFont(new Font("Segoe UI", Font.BOLD, 10));
+            FontMetrics fm = g2.getFontMetrics();
+            g2.setColor((active || hovered) ? new Color(0xFF, 0xEB, 0x97) : new Color(230, 205, 160));
+            g2.drawString(label, contentX, y + (h + fm.getAscent() - fm.getDescent()) / 2);
+
+            g2.dispose();
         }
     }
 }
