@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Traffic Junction Simulator - Function Documentation</title>
+<style>
+    @page {
+        size: A4;
+        margin: 18mm 16mm 18mm 16mm;
+    }
+    body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        color: #24292e;
+        line-height: 1.6;
+        font-size: 13px;
+        background: #ffffff;
+        margin: 0;
+        padding: 20px 40px;
+    }
+    h1 {
+        color: #583714;
+        font-size: 26px;
+        border-bottom: 2px solid #583714;
+        padding-bottom: 8px;
+        margin-top: 10px;
+        margin-bottom: 16px;
+    }
+    h2 {
+        color: #583714;
+        font-size: 19px;
+        border-bottom: 1px solid #e1d8cc;
+        padding-bottom: 6px;
+        margin-top: 28px;
+        margin-bottom: 12px;
+        page-break-after: avoid;
+    }
+    h3 {
+        color: #8c5720;
+        font-size: 15px;
+        margin-top: 20px;
+        margin-bottom: 8px;
+        page-break-after: avoid;
+    }
+    h4 {
+        color: #2d3748;
+        font-size: 13.5px;
+        margin-top: 16px;
+        margin-bottom: 6px;
+        font-family: "Consolas", "Courier New", monospace;
+        background: #fdfaf6;
+        border-left: 3px solid #b8860b;
+        padding: 4px 8px;
+        page-break-after: avoid;
+    }
+    p {
+        margin: 6px 0 10px 0;
+    }
+    ul {
+        margin: 6px 0 12px 20px;
+        padding: 0;
+    }
+    li {
+        margin-bottom: 4px;
+    }
+    code {
+        background: #f5efe6;
+        color: #583714;
+        padding: 2px 5px;
+        border-radius: 4px;
+        font-family: "Consolas", "Courier New", monospace;
+        font-size: 12px;
+    }
+    pre.code-block {
+        background: #1e1b18;
+        color: #f8f6f0;
+        padding: 12px 16px;
+        border-radius: 6px;
+        font-family: "Consolas", "Courier New", monospace;
+        font-size: 11.5px;
+        line-height: 1.45;
+        overflow-x: auto;
+        margin: 12px 0 16px 0;
+        page-break-inside: avoid;
+    }
+    pre.code-block code {
+        background: transparent;
+        color: inherit;
+        padding: 0;
+    }
+    .table-container {
+        margin: 14px 0 18px 0;
+        page-break-inside: avoid;
+    }
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+    }
+    th {
+        background: #583714;
+        color: #ffffff;
+        text-align: left;
+        padding: 8px 10px;
+        border: 1px solid #4a2e10;
+    }
+    td {
+        padding: 7px 10px;
+        border: 1px solid #e1d8cc;
+    }
+    tr:nth-child(even) {
+        background: #faf6f0;
+    }
+    hr {
+        border: none;
+        border-top: 1px solid #e1d8cc;
+        margin: 24px 0;
+    }
+    strong {
+        color: #1a202c;
+    }
+</style>
+</head>
+<body>
+<h1>Traffic Junction Simulator (Java 17, Swing / AWT 3D)</h1>
+
+<p>A pure Java 17 traffic simulation and visualization engine featuring multi-lane junction geometries, roundabouts, autonomous vehicle dynamics (IDM car-following physics, collision avoidance, and anti-gridlock rules), roadside community life, dynamic emergency vehicle routing, incident clearance, and an interactive 3D isometric/perspective rendering engine built without external game engines.</p>
+
+<p>Open the folder in IntelliJ IDEA / Eclipse as a Maven project and run <code>traffic.Main</code>.</p>
+
+<hr/>
+
+<h2>Key Features</h2>
+
+<ul>
+<li><strong>Vehicle Variety & Physics</strong>:</li>
+<li><strong>Sedan Car</strong>: Passenger vehicle in diverse color finishes.</li>
+<li><strong>Taxi Cab</strong>: Yellow cab with illuminated roof sign and checkerboard trim.</li>
+<li><strong>Motorbike</strong>: Agile two-wheeler with helmeted rider.</li>
+<li><strong>Bicycle</strong>: Slender frame with pedaling cyclist.</li>
+<li><strong>City Bus</strong>: Long transit vehicle with tinted passenger windows and LED route display.</li>
+<li><strong>Cargo Truck</strong>: Heavy semi-truck with elevated cab and container trailer.</li>
+<li><strong>Police Cruiser</strong>: Black/white interceptor with high-intensity siren lightbar.</li>
+<li><strong>Ambulance</strong>: Medical emergency van with red cross emblem and strobes.</li>
+<li><strong>Fire Engine</strong>: Crimson red fire truck with roof extension ladder and sirens.</li>
+</ul>
+
+<ul>
+<li><strong>Accident Simulation & Emergency Clearance</strong>:</li>
+<li>Accidents can occur autonomously or be triggered on-demand (<code>X</code> key or sidebar button).</li>
+<li>Wrecked vehicles block lanes with hazard flashers, smoke plumes, and traffic warning cones.</li>
+<li>Following traffic in that lane jams up until the scene is cleared; adjacent lanes can be merged into if clear.</li>
+<li>The system automatically dispatches an <strong>Ambulance</strong> or <strong>Police</strong> responder.</li>
+<li><strong>Fastest Lane Identification</strong>: Emergency vehicles scan lane congestion and dynamically switch to the fastest/clear lane to navigate around traffic jams.</li>
+<li>Responders arrive at the scene, attend to the accident, tow the wreck, clear the blockage, and resume traffic flow.</li>
+</ul>
+
+<ul>
+<li><strong>Pedestrian Safety & Stop Line Positioning</strong>:</li>
+<li>The stop bar is placed <strong>before</strong> the zebra crossing.</li>
+<li>Vehicles come to a complete halt behind the stop line and never stop on top of the zebra crossing.</li>
+<li>Pedestrians cross the zebra crossing with safe clearance.</li>
+</ul>
+
+<ul>
+<li><strong>Roadside Footpath Community Life</strong>:</li>
+<li>Paved sidewalks flanking all road arms and connecting at junction corners.</li>
+<li><strong>Walkers</strong>: Pedestrians walking along the sidewalk with animated strides.</li>
+<li><strong>Dog Walkers</strong>: People walking their pet dogs on a leash (animated dog with wagging tail and 4 legs).</li>
+<li><strong>Conversing Groups</strong>: Pairs of people standing and talking with animated conversational gestures.</li>
+</ul>
+
+<ul>
+<li><strong>3D Isometric & Perspective Rendering</strong>:</li>
+<li>Pure Java AWT/Swing 3D engine with depth sorting (Painter's algorithm), directional sun lighting, and ambient occlusion.</li>
+<li>Procedurally generated urban scenery (buildings, trees, street lamps with ground illumination).</li>
+<li>Fully interactive vehicle inspection, telemetry tracking, and manual override context menus.</li>
+</ul>
+
+<ul>
+<li><strong>Interactive Camera</strong>:</li>
+<li><strong>Left-Click + Drag</strong>: Orbit / rotate yaw and pitch.</li>
+<li><strong>Right-Click + Drag</strong>: Pan camera.</li>
+<li><strong>Mouse Wheel</strong>: Smooth zoom in/out.</li>
+<li><strong>Preset Modes</strong>: 3D Isometric, 3D Cinematic Angle, Top-Down 2D.</li>
+</ul>
+
+<hr/>
+
+<h2>Keyboard Shortcuts</h2>
+
+<div class='table-container'><table>
+<tr><th>Key</th><th>Action</th></tr>
+<tr><td><strong>1 – 6</strong></td><td>Switch junction (4-Way, T-Junction, Y-Junction, Roundabout 4, Roundabout 5, 5-Way)</td></tr>
+<tr><td><strong>P</strong></td><td>Pause / Resume simulation flow</td></tr>
+<tr><td><strong>N / M / H</strong></td><td>Low (Normal) / Moderate (Medium) / Heavy (Rush Hour) traffic density</td></tr>
+<tr><td><strong>F / A / E</strong></td><td>Signal mode (Fixed Timer, Adaptive Sensor, Eco Wave)</td></tr>
+<tr><td><strong>L</strong></td><td>Toggle free left turn rule (unsignalised slip turn)</td></tr>
+<tr><td><strong>V</strong></td><td>Cycle camera view (<code>3D Isometric</code> $\to$ <code>3D Cinematic</code> $\to$ <code>Top-Down 2D</code>)</td></tr>
+<tr><td><strong>C</strong></td><td>Toggle camera auto-orbit</td></tr>
+<tr><td><strong>R</strong></td><td>Reset camera to default isometric view</td></tr>
+<tr><td><strong>X</strong></td><td>Trigger accident (blocks lane, causes traffic jam, dispatches Police/Ambulance)</td></tr>
+<tr><td><strong>SPACE</strong></td><td>Spawn emergency vehicle</td></tr>
+<tr><td><strong>DELETE</strong></td><td>Delete currently selected vehicle</td></tr>
+</table></div>
+
+<hr/>
+
+<h1>Complete Source Code & Function Reference</h1>
+
+<p>This section provides an exhaustive, function-by-function explanation of every class and method across all 9 source files in the codebase.</p>
+
+<pre class='code-block'><code>src/main/java/traffic/
+├── FootpathPerson.java   # Roadside sidewalk community pedestrians &amp; pets
+├── Pedestrian.java       # Zebra crossing pedestrians
+├── Route.java            # Polyline road geometry &amp; coordinate interpolation
+├── Vehicle.java          # Vehicle models, dimensions, physics &amp; state
+├── Junction.java         # Junction types, lane configurations &amp; route generation
+├── UiIcon.java           # Java2D resolution-independent vector icons
+├── Simulation.java       # Core physics, signal control, collisions &amp; clearance
+├── Renderer3D.java       # 3D projection, depth sorting, lighting &amp; scenery
+└── Main.java             # Swing GUI, control sidebar, HUD &amp; application entry</code></pre>
+
+<hr/>
+
+<h2>1. <code>FootpathPerson.java</code></h2>
+
+<p>Represents a pedestrian inhabiting the roadside footpath (sidewalk). Pedestrians can be solitary walkers, dog owners walking a pet on a leash, or conversing groups standing near corner plazas.</p>
+
+<h3>Enums & Types</h3>
+<ul>
+<li><strong><code>Activity</code></strong>:</li>
+<li><code>WALKING</code>: Pedestrian walking along the sidewalk.</li>
+<li><code>WALKING_DOG</code>: Pedestrian walking along the sidewalk while walking a pet dog on a leash.</li>
+<li><code>CONVERSING</code>: Pedestrian standing and conversing with animated hand gestures.</li>
+</ul>
+
+<h3>Fields</h3>
+<ul>
+<li><code>activity</code> (<code>Activity</code>): The behavioral state of the sidewalk pedestrian.</li>
+<li><code>arm</code> (<code>int</code>): Which junction arm sidewalk this person belongs to.</li>
+<li><code>side</code> (<code>int</code>): Side of the arm (<code>-1</code> for left sidewalk, <code>+1</code> for right sidewalk).</li>
+<li><code>distAlongArm</code> (<code>double</code>): Distance along the arm from the junction center.</li>
+<li><code>walkSpeed</code> (<code>double</code>): Movement speed in world units per second.</li>
+<li><code>x</code>, <code>y</code> (<code>double</code>): Current computed 2D world coordinates.</li>
+<li><code>facingAngle</code> (<code>double</code>): Orientation angle in radians.</li>
+<li><code>talkGestureTimer</code> (<code>double</code>): Elapsed time used to drive conversational gesturing animations.</li>
+<li><code>clothesColor</code> (<code>Color</code>): Color of the person's shirt/outfit.</li>
+<li><code>dogColor</code> (<code>Color</code>): Color of the pet dog's fur (if walking a dog).</li>
+</ul>
+
+<h3>Functions & Methods</h3>
+<h4><code>FootpathPerson(Activity activity, int arm, int side, double dist, double speed, Color clothes, Color dog)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Constructor that instantiates a sidewalk pedestrian.</li>
+<li><strong>What it does</strong>: Initializes the activity type, arm index, lateral side assignment, starting distance along the arm, walking velocity, and custom clothing/pet colors.</li>
+</ul>
+
+<h4><code>void update(double dt, Junction j)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Updates the pedestrian's physical movement, animation timer, facing direction, and world coordinates each simulation frame.</li>
+<li><strong>What it does</strong>:</li>
+</ul>
+<p>  1. Increments <code>talkGestureTimer</code> by <code>dt</code> to drive subtle conversational arm animations.</p>
+<p>  2. Calculates the sidewalk lateral offset from the junction road centerline: <code>side <em> (j.laneCount </em> 22 + 16.0)</code>.</p>
+<p>  3. If the person is <code>WALKING</code> or <code>WALKING_DOG</code>:</p>
+<ul>
+<li>Advances <code>distAlongArm</code> by <code>walkSpeed * dt</code>.</li>
+<li>Clamps the position between <code>minDist</code> (stop line + 40) and <code>maxDist</code> (<code>Junction.ARM + 20</code>).</li>
+<li>Reverses direction upon hitting either boundary so people continuously pace up and down the sidewalks.</li>
+<li>Computes the <code>facingAngle</code> aligned with or opposite to the arm direction.</li>
+</ul>
+<p>  4. Computes the final world coordinates <code>(x, y)</code> by projecting along the arm directional vector and orthogonal sidewalk offset vector.</p>
+
+<hr/>
+
+<h2>2. <code>Pedestrian.java</code></h2>
+
+<p>Represents a pedestrian attempting to cross an intersection road arm at a designated zebra crossing.</p>
+
+<h3>Fields</h3>
+<ul>
+<li><code>arm</code> (<code>int</code>): The junction arm where the zebra crossing is located.</li>
+<li><code>direction</code> (<code>int</code>): Crossing direction: <code>+1</code> (crosses left-to-right) or <code>-1</code> (crosses right-to-left).</li>
+<li><code>crossPos</code> (<code>double</code>): Progress across the width of the road, normalized between <code>0.0</code> (start) and <code>1.0</code> (finish).</li>
+<li><code>x</code>, <code>y</code> (<code>double</code>): World coordinates where the pedestrian is rendered.</li>
+<li><code>waiting</code> (<code>boolean</code>): Flag indicating if the pedestrian is currently waiting at the curb for traffic to stop.</li>
+<li><code>waitTime</code> (<code>double</code>): Total seconds the pedestrian has been waiting at the curb.</li>
+</ul>
+
+<h3>Functions & Methods</h3>
+<h4><code>Pedestrian(int arm, int direction)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Constructor to create a zebra crossing pedestrian.</li>
+<li><strong>What it does</strong>: Assigns the arm index, sets the crossing direction (<code>+1</code> or <code>-1</code>), and sets the starting progress <code>crossPos</code> (<code>0.0</code> if moving left-to-right, or <code>1.0</code> if moving right-to-left).</li>
+</ul>
+
+<hr/>
+
+<h2>3. <code>Route.java</code></h2>
+
+<p>Represents a continuous polyline trajectory followed by vehicles, starting from an approach arm's spawn gate, passing through the junction, and exiting down a departure arm.</p>
+
+<h3>Fields</h3>
+<ul>
+<li><code>from</code> (<code>int</code>): Index of the entry arm.</li>
+<li><code>to</code> (<code>int</code>): Index of the exit arm.</li>
+<li><code>turn</code> (<code>char</code>): Turn intention: <code>'L'</code> (Left), <code>'S'</code> (Straight), or <code>'R'</code> (Right).</li>
+<li><code>lane</code> (<code>int</code>): 0-indexed lane number this route belongs to.</li>
+<li><code>pts</code> (<code>List<double[]></code>): Ordered list of 2D waypoints defining the route trajectory.</li>
+<li><code>cum</code> (<code>double[]</code>): Cumulative Euclidean distances from the start of the route to each waypoint.</li>
+<li><code>gate</code> (<code>double</code>): Distance along the route where vehicles must stop when traffic signals are red.</li>
+</ul>
+
+<h3>Functions & Methods</h3>
+<h4><code>Route(int f, int t, char turn, int lane)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Constructor initializing basic route metadata.</li>
+<li><strong>What it does</strong>: Stores entry arm <code>f</code>, exit arm <code>t</code>, turn character <code>turn</code>, and designated lane index <code>lane</code>.</li>
+</ul>
+
+<h4><code>void finish()</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Finalizes route geometry after all waypoints have been added to <code>pts</code>.</li>
+<li><strong>What it does</strong>: Allocates the <code>cum</code> array and computes the cumulative Euclidean distance between adjacent waypoints using <code>Math.hypot()</code>. This allows fast $O(\log N)$ or fast linear position queries based on distance traveled.</li>
+</ul>
+
+<h4><code>double length()</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Returns the total length of the route path.</li>
+<li><strong>What it does</strong>: Returns the final value in the <code>cum</code> array (<code>cum[cum.length - 1]</code>).</li>
+</ul>
+
+<h4><code>double[] at(double s)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Samples world coordinates and heading direction at distance <code>s</code> along the route.</li>
+<li><strong>What it does</strong>:</li>
+</ul>
+<p>  1. Finds the waypoint segment <code>[i - 1, i]</code> containing cumulative distance <code>s</code>.</p>
+<p>  2. Linearly interpolates between waypoint <code>a</code> and waypoint <code>b</code> by fraction $t = (s - cum[i - 1]) / d$.</p>
+<p>  3. Returns a 4-element array: <code>{x, y, headingX, headingY}</code>, where <code>(headingX, headingY)</code> is the normalized unit direction vector along the segment.</p>
+
+<hr/>
+
+<h2>4. <code>Vehicle.java</code></h2>
+
+<p>Defines vehicle entities, dimensions, physical capabilities, behavioral states, and rendering properties.</p>
+
+<h3>Enums & Types</h3>
+<ul>
+<li><strong><code>Vehicle.Type</code></strong>:</li>
+<li><code>CAR</code>: Standard sedan passenger car ($20 \times 10$, max speed 95).</li>
+<li><code>BIKE</code>: Agile motorbike with helmeted rider ($13 \times 5$, max speed 105).</li>
+<li><code>CYCLE</code>: Eco-friendly bicycle with pedaling cyclist ($10 \times 4$, max speed 38).</li>
+<li><code>TAXI</code>: Urban taxi cab with illuminated roof sign ($20 \times 10$, max speed 95).</li>
+<li><code>BUS</code>: Public transit bus with passenger windows ($38 \times 12$, max speed 75).</li>
+<li><code>TRUCK</code>: Cargo semi-truck with trailer ($36 \times 12$, max speed 70).</li>
+<li><code>POLICE</code>: Emergency police interceptor with lightbar ($21 \times 10$, max speed 125).</li>
+<li><code>AMBULANCE</code>: Emergency medical van with strobes ($25 \times 11$, max speed 120).</li>
+<li><code>FIRE_TRUCK</code>: Heavy emergency fire engine with ladder ($38 \times 12$, max speed 110).</li>
+</ul>
+
+<h3>Fields</h3>
+<ul>
+<li><code>id</code> (<code>long</code>): Globally unique identifier for vehicle tracking and deterministic right-of-way tie-breaking.</li>
+<li><code>route</code> (<code>Route</code>): The active polyline route the vehicle is currently following.</li>
+<li><code>type</code> (<code>Type</code>): Vehicle classification.</li>
+<li><code>emergency</code> (<code>boolean</code>): True if vehicle is Police, Ambulance, or Fire Engine.</li>
+<li><code>length</code>, <code>width</code> (<code>double</code>): Physical bounding dimensions.</li>
+<li><code>s</code> (<code>double</code>): Current traveled distance along the route.</li>
+<li><code>v</code> (<code>double</code>): Current forward velocity.</li>
+<li><code>x</code>, <code>y</code> (<code>double</code>): Current world coordinates.</li>
+<li><code>hx</code>, <code>hy</code> (<code>double</code>): Current normalized heading vector components.</li>
+<li><code>wait</code> (<code>double</code>): Cumulative time spent delayed below $2\text{ px/s}$.</li>
+<li><code>still</code> (<code>double</code>): Consecutive time spent completely stationary (used for anti-deadlock creep).</li>
+<li><code>breakdown</code> (<code>double</code>): Remaining timer for emergency braking or mechanical breakdown.</li>
+<li><code>customColor</code> (<code>Color</code>): Custom finish paint color (for cars).</li>
+<li><code>isAccident</code> (<code>boolean</code>): True if the vehicle is disabled in an accident.</li>
+<li><code>accidentAngle</code> (<code>double</code>): Yaw deflection angle applied to depict impact rotation.</li>
+<li><code>isClearing</code> (<code>boolean</code>): True if an emergency responder is actively attending to this vehicle.</li>
+<li><code>targetAccident</code> (<code>Simulation.Accident</code>): Reference to the incident this emergency unit is assigned to clear.</li>
+<li><code>boosted</code> (<code>boolean</code>): True if vehicle has received nitro speed boost.</li>
+</ul>
+
+<h3>Functions & Methods</h3>
+<h4><code>double getSpeedKmH()</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Converts internal simulation velocity <code>v</code> into real-world km/h.</li>
+<li><strong>What it does</strong>: Multiplies <code>v</code> by 1.5 and rounds to one decimal place (<code>Math.round(v <em> 1.5 </em> 10.0) / 10.0</code>).</li>
+</ul>
+
+<h4><code>Vehicle(Route r, boolean emergency)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Convenience constructor for spawning generic civilian or emergency vehicles.</li>
+<li><strong>What it does</strong>: Delegates to <code>this(r, emergency ? Type.AMBULANCE : Type.CAR)</code>.</li>
+</ul>
+
+<h4><code>Vehicle(Route r, Type type)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Primary constructor configuring physical parameters for a specific vehicle type.</li>
+<li><strong>What it does</strong>: Binds the route and type, sets emergency status, dimensions, initial speed (60% of max speed capped at 50), and assigns a random color from <code>CAR_COLORS</code> if the type is <code>CAR</code>.</li>
+</ul>
+
+<h4><code>static Color randomCarColor()</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Selects a realistic car body finish.</li>
+<li><strong>What it does</strong>: Chooses randomly from an array of 10 curated automotive colors (Royal Blue, Crimson Red, Amber Gold, Sea Green, Violet, Orange, Pure White, Slate Black, Sky Blue, Rose).</li>
+</ul>
+
+<hr/>
+
+<h2>5. <code>Junction.java</code></h2>
+
+<p>Calculates road layouts, geometry, arm angles, lane offsets, and builds all possible driving routes for any supported junction type.</p>
+
+<h3>Enums & Types</h3>
+<ul>
+<li><strong><code>Junction.Kind</code></strong>:</li>
+<li><code>FOUR</code>: Standard 4-Way crossroads ($0^\circ, 90^\circ, 180^\circ, 270^\circ$).</li>
+<li><code>T</code>: 3-Way T-junction ($0^\circ, 180^\circ, 270^\circ$).</li>
+<li><code>Y</code>: 3-Way Y-junction ($90^\circ, 210^\circ, 330^\circ$).</li>
+<li><code>ROUNDABOUT</code>: 4-exit circular roundabout ($0^\circ, 90^\circ, 180^\circ, 270^\circ$).</li>
+<li><code>ROUNDABOUT5</code>: 5-exit circular roundabout ($-90^\circ, -18^\circ, 54^\circ, 126^\circ, 198^\circ$).</li>
+<li><code>FIVE</code>: 5-Way star junction ($0^\circ, 72^\circ, 144^\circ, 216^\circ, 288^\circ$).</li>
+</ul>
+
+<h3>Constants & Fields</h3>
+<ul>
+<li><code>BASE_L</code>: Half-width of a single lane ($11\text{ px}$, giving $22\text{ px}$ per lane).</li>
+<li><code>R</code>: Base central roundabout radius ($60\text{ px}$).</li>
+<li><code>ARM</code>: Total radial arm length from center ($650\text{ px}$).</li>
+<li><code>CROSSING_OFFSET</code>: Distance from the junction mouth to the zebra crossing center ($16\text{ px}$).</li>
+<li><code>STOP_LINE_OFFSET</code>: Distance from junction mouth to the stop line ($38\text{ px}$), ensuring vehicles stop well before reaching the zebra crossing.</li>
+<li><code>freeLeftEnabled</code>: Whether left turns are unsignalised (free slip turns).</li>
+</ul>
+
+<h3>Functions & Methods</h3>
+<h4><code>Junction(Kind k)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Convenience constructor defaulting to 1 lane per arm.</li>
+<li><strong>What it does</strong>: Calls <code>this(k, 1)</code>.</li>
+</ul>
+
+<h4><code>Junction(Kind k, int lanes)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Main constructor generating complete junction geometry, directional vectors, and all permissible routes.</li>
+<li><strong>What it does</strong>:</li>
+</ul>
+<p>  1. Clamps lane counts (roundabouts are strictly single-lane; standard junctions allow 1, 2, or 3 lanes).</p>
+<p>  2. Converts arm degree angles to radians and calculates normalized 2D directional unit vectors <code>dir[i] = {cos, sin}</code>.</p>
+<p>  3. Computes the stop distance <code>stop</code>, expanding for wider lane counts so turn curves fit comfortably inside the junction.</p>
+<p>  4. Iterates through all origin arms $i$ and destination arms $j$ ($i \neq j$).</p>
+<p>  5. Determines turn type using the 2D cross product $dl$:</p>
+<ul>
+<li>$dl > 0.35 \implies \text{'L'}$ (Left turn)</li>
+<li>$dl < -0.35 \implies \text{'R'}$ (Right turn)</li>
+<li>Otherwise $\implies \text{'S'}$ (Straight)</li>
+</ul>
+<p>  6. Enforces <strong>Left-Hand Traffic</strong> lane discipline rules:</p>
+<ul>
+<li>Lane 0 (innermost / driver's right): Right turns and Straight.</li>
+<li>Lane <code>laneCount - 1</code> (outermost / driver's left): Left turns and Straight.</li>
+<li>Center lane in 3-lane setups: Straight.</li>
+</ul>
+<p>  7. Calls <code>build(i, j, lane)</code> for each allowed movement to generate the polyline path.</p>
+
+<h4><code>boolean freeLeft(Route r)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Determines if a route qualifies for an unsignalised free left slip turn.</li>
+<li><strong>What it does</strong>: Returns <code>true</code> if <code>freeLeftEnabled</code> is active, the junction is not a roundabout, <code>r.turn == 'L'</code>, and the target arm is the immediate adjacent clockwise arm <code>(from + 1) % dir.length</code>.</li>
+</ul>
+
+<h4><code>private double laneOffset(int lane)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Computes the lateral displacement from the road centerline for a given lane index.</li>
+<li><strong>What it does</strong>: Returns <code>BASE_L <em> (2 </em> lane + 1)</code>.</li>
+</ul>
+
+<h4><code>private double[] pt(double[] d, double dist, double[] o, double offset)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Helper calculating a 2D point given distance along arm direction <code>d</code> and lateral offset along orthogonal vector <code>o</code>.</li>
+<li><strong>What it does</strong>: Returns <code>{d[0] <em> dist + o[0] </em> offset, d[1] <em> dist + o[1] </em> offset}</code>.</li>
+</ul>
+
+<h4><code>private Route build(int i, int j, int lane)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Generates the complete list of 2D waypoints for a route from arm $i$ to arm $j$ on a specific lane.</li>
+<li><strong>What it does</strong>:</li>
+</ul>
+<p>  1. Computes entry points, stop line coordinates, and departure coordinates.</p>
+<p>  2. Sets <code>r.gate = ARM - (stop + STOP_LINE_OFFSET)</code> so the stop gate is strictly before the zebra crossing.</p>
+<p>  3. <strong>For standard junctions</strong>:</p>
+<ul>
+<li>Calculates Bézier control points connecting entry mouth <code>e</code> to exit mouth <code>x</code>.</li>
+<li>Interpolates 14 smooth quadratic Bézier curve steps across the intersection box.</li>
+</ul>
+<p>  4. <strong>For roundabouts</strong>:</p>
+<ul>
+<li>Computes circular entry tangent angle and exit tangent angle.</li>
+<li>Inserts approach transition points, generates circular arc waypoints around radius <code>R</code> at $0.08\text{ rad}$ increments, and appends departure transition points.</li>
+</ul>
+<p>  5. Calls <code>r.finish()</code> to precompute distances and returns the constructed <code>Route</code>.</p>
+
+<hr/>
+
+<h2>6. <code>UiIcon.java</code></h2>
+
+<p>A pure Java2D resolution-independent vector icon rendering system that implements <code>javax.swing.Icon</code>. Replaces system emoji fonts, eliminating OS missing glyph boxes ("tofu squares") and rendering sharp icons tailored to the Warm Espresso Brown (<code>#583714</code>) and Champagne Gold (<code>#FFEB97</code>) theme.</p>
+
+<h3>Enums & Types</h3>
+<ul>
+<li><strong><code>Type</code></strong>: 35 vector icon types: <code>FLOW</code>, <code>PLAY</code>, <code>PAUSE</code>, <code>RESUME</code>, <code>RESET</code>, <code>SPEED</code>, <code>OVERRIDE</code>, <code>TRASH</code>, <code>ARROW_LEFT</code>, <code>ARROW_RIGHT</code>, <code>STOP</code>, <code>BOOST</code>, <code>CRASH</code>, <code>TARGET</code>, <code>CLOSE</code>, <code>JUNCTION</code>, <code>LANES</code>, <code>TRAFFIC</code>, <code>PEDESTRIAN</code>, <code>SIGNALS</code>, <code>CAMERA</code>, <code>CAR</code>, <code>TAXI</code>, <code>BUS</code>, <code>TRUCK</code>, <code>BIKE</code>, <code>CYCLE</code>, <code>POLICE</code>, <code>AMBULANCE</code>, <code>FIRE</code>, <code>WARNING</code>, <code>METRICS</code>, <code>CHECK</code>, <code>DOT</code>, <code>PLUS</code>.</li>
+</ul>
+
+<h3>Functions & Methods</h3>
+<h4><code>UiIcon(Type type, int size, Color color)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Constructor for square icons.</li>
+<li><strong>What it does</strong>: Invokes <code>this(type, size, size, color, null)</code>.</li>
+</ul>
+
+<h4><code>UiIcon(Type type, int width, int height, Color color)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Constructor for rectangular icons with single color.</li>
+<li><strong>What it does</strong>: Invokes <code>this(type, width, height, color, null)</code>.</li>
+</ul>
+
+<h4><code>UiIcon(Type type, int width, int height, Color color, Color secondaryColor)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Full constructor supporting primary and secondary accent colors.</li>
+<li><strong>What it does</strong>: Stores dimensions, icon type, and color palettes.</li>
+</ul>
+
+<h4><code>static UiIcon of(...)</code> / <code>static UiIcon get(...)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Convenient static factory methods for icon creation.</li>
+<li><strong>What it does</strong>: Returns new <code>UiIcon</code> instances with the specified parameters.</li>
+</ul>
+
+<h4><code>int getIconWidth()</code> / <code>int getIconHeight()</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Implements Swing <code>Icon</code> interface methods.</li>
+<li><strong>What it does</strong>: Returns the stored width and height.</li>
+</ul>
+
+<h4><code>void paintIcon(Component c, Graphics g, int x, int y)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Renders the vector icon onto a Swing component at <code>(x, y)</code>.</li>
+<li><strong>What it does</strong>:</li>
+</ul>
+<p>  1. Creates an isolated <code>Graphics2D</code> context.</p>
+<p>  2. Enables <code>KEY_ANTIALIASING</code> and pure subpixel stroke control (<code>KEY_STROKE_CONTROL</code>).</p>
+<p>  3. Executes a <code>switch (type)</code> block containing bespoke vector drawing code:</p>
+<ul>
+<li><code>PLAY</code>: Rightward equilateral triangle.</li>
+<li><code>PAUSE</code>: Dual rounded vertical bars.</li>
+<li><code>RESUME</code>: Play triangle with adjacent vertical bar.</li>
+<li><code>RESET</code>: Circular arc with directional arrowhead.</li>
+<li><code>SPEED</code>: Speedometer gauge arc with dial needle.</li>
+<li><code>FLOW</code>: Triple horizontal flow waves.</li>
+<li><code>OVERRIDE</code>: D-pad gamepad controller silhouette.</li>
+<li><code>TRASH</code>: Waste receptacle with lid and vertical ribs.</li>
+<li><code>ARROW_LEFT</code> / <code>ARROW_RIGHT</code>: Directional arrowheads.</li>
+<li><code>STOP</code>: Octagonal stop sign with inner white core.</li>
+<li><code>BOOST</code>: Dual stacked chevron arrows.</li>
+<li><code>CRASH</code>: 8-point collision starburst.</li>
+<li><code>TARGET</code>: Camera reticle with crosshairs.</li>
+<li><code>JUNCTION</code>: Intersecting road arms cross.</li>
+<li><code>LANES</code>: Road lane boundaries with dashed center line.</li>
+<li><code>PEDESTRIAN</code>: Human figure with head, torso, and walking legs.</li>
+<li><code>SIGNALS</code>: Traffic light housing with Red, Amber, and Green lens circles.</li>
+<li><code>CAMERA</code>: Camera body with lens and top flash viewfinder.</li>
+<li><code>CAR</code>, <code>POLICE</code>, <code>AMBULANCE</code>, <code>FIRE</code>: Vehicle silhouettes, badges, and crosses.</li>
+<li><code>WARNING</code>, <code>METRICS</code>, <code>CHECK</code>, <code>PLUS</code>, <code>DOT</code>: Alert triangles, bar charts, checks, and markers.</li>
+</ul>
+<p>  4. Safely disposes the graphics context.</p>
+
+<hr/>
+
+<h2>7. <code>Simulation.java</code></h2>
+
+<p>The core traffic simulation engine managing vehicle dynamics, Intelligent Driver Model (IDM) car-following, anti-collision physics, right-of-way adjudication, traffic signal state machines, incident generation, and emergency clearance.</p>
+
+<h3>Enums & Inner Classes</h3>
+<ul>
+<li><strong><code>Mode</code></strong>: Traffic signal modes (<code>FIXED</code>, <code>ADAPTIVE</code>, <code>ECO</code>).</li>
+<li><strong><code>FlowState</code></strong>: Simulation state (<code>RUNNING</code>, <code>PAUSED</code>, <code>STOPPED</code>).</li>
+<li><strong><code>PedestrianDensity</code></strong>: Crowd levels (<code>NONE</code>, <code>LOW</code>, <code>NORMAL</code>, <code>HIGH</code>).</li>
+<li><strong><code>IncidentAlert</code></strong>: Holds metadata for active on-screen alert banners (title, description, coordinates, color, duration timer).</li>
+<li><strong><code>Accident</code></strong>: Holds state for active crashes (victims, arm, lane, assigned responder vehicle, clearance timer, resolved flag).</li>
+</ul>
+
+<h3>Functions & Methods</h3>
+<h4><code>Simulation(Junction j)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Constructor initializing simulation queues, metrics, and population.</li>
+<li><strong>What it does</strong>: Binds the junction geometry, allocates per-arm queue arrays, and calls <code>initSidewalkPeople()</code>.</li>
+</ul>
+
+<h4><code>void setPedestrianDensity(PedestrianDensity pd)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Updates pedestrian density and regenerates footpath population.</li>
+<li><strong>What it does</strong>: Updates <code>pedDensity</code> and calls <code>initSidewalkPeople()</code>.</li>
+</ul>
+
+<h4><code>void initSidewalkPeople()</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Populates sidewalks flanking all road arms with citizens.</li>
+<li><strong>What it does</strong>:</li>
+</ul>
+<p>  1. Clears existing sidewalk citizens.</p>
+<p>  2. Spawns walkers on left and right sidewalks with randomized walking speeds and direction.</p>
+<p>  3. Spawns dog walkers with leashes and pet dogs.</p>
+<p>  4. Spawns conversing pairs standing near corner pavements facing each other.</p>
+
+<h4><code>char signal(int arm)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Returns the current signal light state for a given arm.</li>
+<li><strong>What it does</strong>: Roundabouts always return <code>'G'</code>. For standard junctions, returns phase (<code>'G'</code>, <code>'Y'</code>, or <code>'R'</code>) if the arm matches active arm <code>cur</code>, otherwise <code>'R'</code>.</li>
+</ul>
+
+<h4><code>double avgWait()</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Computes average delay across all vehicles that have exited the junction.</li>
+<li><strong>What it does</strong>: Returns <code>sumWait / out</code> (or <code>0</code> if no vehicles have exited yet).</li>
+</ul>
+
+<h4><code>boolean spawn(boolean emergency)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Spawns either a civilian or emergency vehicle.</li>
+<li><strong>What it does</strong>: Picks randomly between Police, Ambulance, and Fire Truck if <code>emergency</code> is true; otherwise samples civilian vehicle probabilities (Car, Taxi, Bike, Cycle, Bus, Truck).</li>
+</ul>
+
+<h4><code>boolean spawn(Vehicle.Type type)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Attempts to spawn a vehicle of the specified type.</li>
+<li><strong>What it does</strong>: Randomly chooses an arm and cycles through arms attempting <code>trySpawn()</code>.</li>
+</ul>
+
+<h4><code>boolean trySpawn(int arm, Vehicle.Type type)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Validates entry clearance before inserting a new vehicle into the simulation.</li>
+<li><strong>What it does</strong>:</li>
+</ul>
+<p>  1. Gathers all routes originating at <code>arm</code>.</p>
+<p>  2. For emergency vehicles, calls <code>getFastestLane()</code> to pick the least congested lane.</p>
+<p>  3. Checks bumper-to-bumper distance against existing vehicles on that lane to ensure no overlapping spawn occurs.</p>
+<p>  4. If clear, instantiates the <code>Vehicle</code>, positions it at route distance <code>0</code>, and adds it to <code>vehicles</code>.</p>
+
+<h4><code>private void go(int n)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Initiates a signal phase transition to the next arm <code>n</code>.</li>
+<li><strong>What it does</strong>: Sets <code>next = n</code>, switches <code>phase = 'Y'</code>, and resets timer <code>pt = 0</code>.</li>
+</ul>
+
+<h4><code>private int pick()</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Selects the next arm to receive green signal based on active control mode.</li>
+<li><strong>What it does</strong>: In <code>FIXED</code> mode, proceeds round-robin <code>(cur + 1) % n</code>. In <code>ADAPTIVE</code> and <code>ECO</code> modes, inspects queue counts across all arms and picks the arm with highest backlog.</li>
+</ul>
+
+<h4><code>private void signals(double dt)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Advances the traffic signal state machine each frame.</li>
+<li><strong>What it does</strong>:</li>
+</ul>
+<p>  1. Checks for oncoming emergency vehicles approaching within the gate detection zone; if detected, overrides normal timing to grant immediate green priority.</p>
+<p>  2. During <strong>Green</strong> (<code>'G'</code>): monitors duration against queue demand; if timer expires or queue clears in adaptive mode, transitions to Yellow via <code>go(pick())</code>.</p>
+<p>  3. During <strong>Yellow</strong> (<code>'Y'</code>): holds for $2.8\text{ seconds}$ before switching to All-Red (<code>'R'</code>).</p>
+<p>  4. During <strong>All-Red</strong> (<code>'R'</code>): checks if vehicles are still clearing the intersection box; holds red until the junction is evacuated (or minimum clearing red expires), then promotes <code>cur = next</code> and switches to Green.</p>
+
+<h4><code>private boolean ringBusy(Vehicle v)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Checks if the roundabout circulatory carriageway is occupied before entering.</li>
+<li><strong>What it does</strong>: Computes angular displacement <code>dAngle</code> between vehicle <code>v</code>'s entry arm and existing vehicles circling the roundabout; returns <code>true</code> if an oncoming circulating vehicle is within $1.3\text{ radians}$.</li>
+</ul>
+
+<h4><code>void addAlert(String title, String desc, double wx, double wy, Color color, String type)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Posts an incident notification banner and records it in history.</li>
+<li><strong>What it does</strong>: Creates an <code>IncidentAlert</code>, adds it to <code>activeAlerts</code> (capped at 4 visible), formats a timestamped log entry, and prepends it to <code>alertHistory</code> (capped at 30 entries).</li>
+</ul>
+
+<h4><code>boolean triggerCollision(Vehicle v1, Vehicle v2, String reason)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Simulates a two-vehicle physical collision.</li>
+<li><strong>What it does</strong>: Disables both vehicles, applies crash rotation angles, halts velocity, creates an <code>Accident</code> record, calls <code>dispatchResponder()</code>, and posts a <code>CRITICAL COLLISION DETECTED</code> alert banner.</li>
+</ul>
+
+<h4><code>boolean triggerAccident(Vehicle v, String reason)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Simulates a single-vehicle accident or mechanical breakdown.</li>
+<li><strong>What it does</strong>: Halts vehicle <code>v</code>, sets crash deflection angle, registers an <code>Accident</code>, dispatches a responder, and posts an <code>ACCIDENT OCCURRED</code> alert banner.</li>
+</ul>
+
+<h4><code>boolean triggerAccident()</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Automatically finds an eligible moving vehicle on the road and triggers an accident.</li>
+<li><strong>What it does</strong>: Scans <code>vehicles</code> for non-emergency, active vehicles positioned along approach arms and invokes <code>triggerAccident(cand, "Hazardous Vehicle Crash")</code>.</li>
+</ul>
+
+<h4><code>void generateAutoAccident()</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Autonomous incident generator creating realistic emergent collisions.</li>
+<li><strong>What it does</strong>:</li>
+<li>Scenario 1 (65% probability): Detects tailgating situations where follower and leader are in the same lane with a close gap, simulating a rear-end collision via <code>triggerCollision()</code>.</li>
+<li>Scenario 2: Triggers engine fire, tire blowout, or brake lockup on a cruising vehicle.</li>
+</ul>
+
+<h4><code>void deleteVehicle(Vehicle v)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Removes vehicle <code>v</code> from the simulation via manual operator override.</li>
+<li><strong>What it does</strong>: Removes <code>v</code> from <code>vehicles</code>, resolves any active accident records involving <code>v</code>, releases assigned responders, and logs a <code>VEHICLE REMOVED</code> alert.</li>
+</ul>
+
+<h4><code>boolean changeVehicleLane(Vehicle v, int targetLane)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Forces vehicle <code>v</code> to switch lanes on an approach or departure road.</li>
+<li><strong>What it does</strong>: Verifies <code>targetLane</code> validity; finds corresponding route matching <code>targetLane</code> and turn intention; swaps <code>v.route</code>, recalculates world position, and posts a <code>LANE OVERRIDE</code> alert.</li>
+</ul>
+
+<h4><code>void brakeVehicle(Vehicle v)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Applies emergency brakes on vehicle <code>v</code>.</li>
+<li><strong>What it does</strong>: Sets velocity to <code>0</code> and engages <code>breakdown = 7.0</code> ($7\text{ seconds}$ complete halt).</li>
+</ul>
+
+<h4><code>void boostVehicle(Vehicle v)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Applies nitro acceleration boost to vehicle <code>v</code>.</li>
+<li><strong>What it does</strong>: Clears breakdowns, sets <code>boosted = true</code>, and accelerates vehicle to $1.5\times$ max speed (up to $130\text{ px/s}$).</li>
+</ul>
+
+<h4><code>void clearAllVehicles()</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Flushes all entities and resets metrics.</li>
+<li><strong>What it does</strong>: Clears <code>vehicles</code>, <code>accidents</code>, <code>activeAlerts</code>, zeroes queues and counters, and posts a <code>SIMULATION RESET</code> alert.</li>
+</ul>
+
+<h4><code>void dispatchResponder(Accident acc)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Dispatches Police or Ambulance to clear an accident.</li>
+<li><strong>What it does</strong>: Picks Police or Ambulance, calls <code>getFastestLane()</code> to find the clearest approach route on the incident arm, verifies spawn clearance, links the responder to the accident, and spawns the vehicle.</li>
+</ul>
+
+<h4><code>int getFastestLane(int arm, double currentS)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Evaluates all lanes on an arm and returns the lane with the fastest, clearest travel.</li>
+<li><strong>What it does</strong>: Loops through all lanes $0 \dots \text{laneCount}-1$, computes each lane's score via <code>evaluateLaneScore()</code>, and returns the lane with the highest score.</li>
+</ul>
+
+<h4><code>private double evaluateLaneScore(int arm, int lane, double currentS)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Heuristic scoring function evaluating lane congestion.</li>
+<li><strong>What it does</strong>: Measures clearance distance to the nearest vehicle ahead, penalizes 40 points per queuing vehicle, and heavily penalizes lanes blocked by active accidents ($-1500$ points).</li>
+</ul>
+
+<h4><code>private boolean isSafeToChangeLane(Vehicle v, int targetLane)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Verifies that a lane change maneuver will not cause a collision.</li>
+<li><strong>What it does</strong>: Checks all vehicles in <code>targetLane</code>; verifies that gaps to leaders ahead and followers behind satisfy safe braking distances based on relative velocities.</li>
+</ul>
+
+<h4><code>public boolean hasRightOfWay(Vehicle v, Vehicle o)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Anti-symmetric, deadlock-free conflict resolver for intersecting trajectories.</li>
+<li><strong>What it does</strong>: Guaranteed strictly anti-symmetric (<code>hasRightOfWay(v, o) == !hasRightOfWay(o, v)</code>):</li>
+</ul>
+<p>  1. Non-accident vehicles have priority over disabled vehicles.</p>
+<p>  2. Responders clearing scenes have priority.</p>
+<p>  3. Emergency vehicles have absolute priority over civilian vehicles.</p>
+<p>  4. Vehicles already inside the intersection box have priority over vehicles outside.</p>
+<p>  5. If both are inside, the vehicle further along its route exits first.</p>
+<p>  6. Straight movements have priority over turning movements.</p>
+<p>  7. Arms with active Green signals have priority over red/yellow/free-left arms.</p>
+<p>  8. Deterministic tie-breaker: the vehicle with smaller <code>id</code> (spawned earlier) yields or moves first.</p>
+
+<h4><code>void step(double dt)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Primary physics simulation loop executed 60 times per second.</li>
+<li><strong>What it does</strong>:</li>
+</ul>
+<p>  1. Updates signal timing, queue counters, and sidewalk community pedestrians (<code>FootpathPerson.update</code>).</p>
+<p>  2. Spawns and advances zebra crossing pedestrians; despawns them upon crossing completion.</p>
+<p>  3. Decrements active alert banner display timers.</p>
+<p>  4. Runs autonomous accident generation timer.</p>
+<p>  5. Checks physical 2D collision overlaps between moving vehicles.</p>
+<p>  6. Advances emergency clearance: when responder arrives within $32\text{ px}$ of the wreck, holds for $4.5\text{ seconds}$ to attend to the scene, tows away victim vehicles, reopens the lane, and increments <code>accidentsCleared</code>.</p>
+<p>  7. Spawns new vehicles according to traffic density rate.</p>
+<p>  8. Evaluates dynamic lane switching for emergency vehicles bypassing jams and vehicles avoiding accidents ahead.</p>
+<p>  9. Executes the <strong>Intelligent Driver Model (IDM)</strong> car-following physics:</p>
+<ul>
+<li>Longitudinal same-lane leader following.</li>
+<li>Spatial 2D crossing conflict detection with asymmetric <code>hasRightOfWay</code> yielding.</li>
+<li><strong>"Don't Block the Box" (Yellow Box) Rule</strong>: Prevents vehicles from entering the intersection if the interior is jammed or the exit lane is blocked.</li>
+<li>Zebra crossing pedestrian yielding.</li>
+<li>Anti-deadlock creep: Forces forward creep if a vehicle is stranded inside the junction for $> 1.5\text{ seconds}$.</li>
+<li>Clamps acceleration and deceleration limits.</li>
+</ul>
+<p>  10. Enforces <strong>hard non-penetration guards</strong> to guarantee vehicles never clip into the vehicle ahead.</p>
+<p>  11. Updates cumulative wait time, emissions ($\text{CO}_2$), and removes vehicles exiting the map.</p>
+
+<hr/>
+
+<h2>8. <code>Renderer3D.java</code></h2>
+
+<p>A 3D isometric and perspective projection rendering engine built purely on Java AWT and Swing <code>Graphics2D</code>. Features depth sorting (Painter's algorithm), directional sun lighting, soft vehicle shadows, procedural urban diorama scenery, vehicle variety rendering, emergency lighting, and an on-screen HUD.</p>
+
+<h3>Enums & Inner Classes</h3>
+<ul>
+<li><strong><code>CameraPreset</code></strong>: Preset views: <code>ISOMETRIC</code> ($-45^\circ$ yaw, $36^\circ$ pitch), <code>ANGLED</code> ($-30^\circ$ yaw, $46^\circ$ pitch), <code>TOP_DOWN</code> ($0^\circ$ yaw, $90^\circ$ pitch).</li>
+<li><strong><code>ScreenPt</code></strong>: Projected screen coordinates <code>(sx, sy)</code> and view <code>depth</code>.</li>
+<li><strong><code>Renderable3D</code></strong>: Holder for depth and a <code>RenderAction</code> lambda for back-to-front sorting.</li>
+<li><strong><code>HudButton</code></strong>: Interactive top navigation bar button.</li>
+<li><strong><code>AlertClickArea</code></strong>: Bounding box for clickable alert banner buttons.</li>
+<li><strong><code>RoadCorner</code></strong>: Geometric corner coordinates between junction arms.</li>
+<li><strong><code>SceneryBuilding</code></strong>: Procedural 3D building with roof equipment and shaded facades.</li>
+<li><strong><code>SceneryTree</code></strong>: Procedural 3D tree with trunk and dual foliage blocks.</li>
+<li><strong><code>StreetLamp</code></strong>: Procedural 3D street light post with light bloom on the sidewalk.</li>
+</ul>
+
+<h3>Functions & Methods</h3>
+<h4><code>Renderer3D()</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Constructor initializing camera and HUD elements.</li>
+<li><strong>What it does</strong>: Calls <code>initHudButtons()</code> to set up the top navigation toolbar.</li>
+</ul>
+
+<h4><code>private void initHudButtons()</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Initializes interactive HUD buttons.</li>
+<li><strong>What it does</strong>: Instantiates buttons for 3D Isometric, 3D Cinematic, Top-Down 2D, Orbit toggle, and Reset View.</li>
+</ul>
+
+<h4><code>void setPreset(CameraPreset preset)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Applies a predefined camera configuration.</li>
+<li><strong>What it does</strong>: Updates <code>yaw</code>, <code>pitch</code>, <code>zoom</code>, resets panning offset, and disables auto-orbit.</li>
+</ul>
+
+<h4><code>void toggleOrbit()</code> / <code>private void updateOrbitButtonText()</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Toggles continuous 360-degree turntable camera rotation.</li>
+<li><strong>What it does</strong>: Inverts <code>autoOrbit</code> boolean and updates the button label ("Orbit: ON" / "Orbit: OFF").</li>
+</ul>
+
+<h4><code>void resetCamera()</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Restores default camera state.</li>
+<li><strong>What it does</strong>: Invokes <code>setPreset(CameraPreset.ISOMETRIC)</code>.</li>
+</ul>
+
+<h4><code>void focusOn(double wx, double wy, int width, int height)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Smoothly centers the camera view onto world coordinates <code>(wx, wy)</code>.</li>
+<li><strong>What it does</strong>: Rotates world coordinates into camera space and sets <code>panX</code> and <code>panY</code> so the target appears at the canvas center.</li>
+</ul>
+
+<h4><code>Vehicle pickVehicle(int mouseX, int mouseY, int width, int height, Simulation sim)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Selects a vehicle clicked by the user on the 3D canvas.</li>
+<li><strong>What it does</strong>: Projects all active vehicles to screen coordinates, checks screen distance against a $32\text{ px}$ threshold, and selects the closest vehicle with the nearest depth.</li>
+</ul>
+
+<h4><code>void attachControls(JComponent canvas)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Binds interactive mouse and wheel listeners to the canvas.</li>
+<li><strong>What it does</strong>:</li>
+<li><code>mousePressed</code>: Detects clicks on HUD toolbar buttons, alert banner "View Site" buttons, or prepares for canvas dragging.</li>
+<li><code>mouseDragged</code>: Rotates yaw/pitch on left-drag; pans on right-drag.</li>
+<li><code>mouseReleased</code>: If click did not involve significant dragging, picks and selects vehicles on the map, notifying <code>vehicleSelectListener</code>.</li>
+<li><code>mouseMoved</code>: Updates hover states for HUD buttons and sets hand cursor over interactive elements.</li>
+<li><code>mouseWheelMoved</code>: Applies smooth zoom scaling clamped between $0.4\times$ and $3.2\times$.</li>
+</ul>
+
+<h4><code>ScreenPt project(double x, double y, double z, double cx, double cy, double scale)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Core 3D-to-2D perspective and isometric coordinate transformation.</li>
+<li><strong>What it does</strong>:</li>
+</ul>
+<p>  1. Rotates <code>(x, y)</code> by <code>yaw</code> into camera space: <code>rx = x<em>cosY - y</em>sinY</code>, <code>ry = x<em>sinY + y</em>cosY</code>.</p>
+<p>  2. Tilts <code>ry</code> and <code>z</code> by <code>pitch</code>.</p>
+<p>  3. Applies zoom scale and center pan offsets to produce screen coordinates <code>(sx, sy)</code>.</p>
+<p>  4. Calculates depth along the camera optical axis (<code>ry<em>cosP - z</em>sinP</code>) for depth sorting.</p>
+
+<h4><code>Color shadeColor(Color c, double factor)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Applies lighting brightness multipliers to RGB colors.</li>
+<li><strong>What it does</strong>: Scales RGB channels by <code>factor</code> and clamps values to $[0, 255]$.</li>
+</ul>
+
+<h4><code>double computeShading(double nx, double ny, double nz)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Computes Lambertian directional sun lighting for a 3D surface normal.</li>
+<li><strong>What it does</strong>: Computes dot product between normal vector and directional sun vector <code>SUN = {-0.48, -0.56, 0.67}</code> and clamps the resulting illumination factor between $0.42$ and $1.28$.</li>
+</ul>
+
+<h4><code>void render(Graphics2D g, int width, int height, Simulation sim)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Master render entry point executing the graphics pipeline each frame.</li>
+<li><strong>What it does</strong>:</li>
+</ul>
+<p>  1. Increments <code>yaw</code> if <code>autoOrbit</code> is active.</p>
+<p>  2. Sets rendering hints for antialiasing and bilinear interpolation.</p>
+<p>  3. Rebuilds scenery cache if junction layout changed.</p>
+<p>  4. Draws background dark gradient and 3D diorama floating base slab.</p>
+<p>  5. Draws asphalt roads, curbs, paved footpaths, zebra crossings, and stop lines.</p>
+<p>  6. Collects all elevated 3D objects into <code>depthList</code>:</p>
+<ul>
+<li>Buildings, trees, and street lamps.</li>
+<li>3D traffic light posts and visors.</li>
+<li>Zebra crossing pedestrians.</li>
+<li>Sidewalk community people, dog walkers, and dogs.</li>
+<li>Vehicles with custom 3D bodies and details.</li>
+</ul>
+<p>  7. Sorts <code>depthList</code> descending by depth (Painter's algorithm: farthest rendered first).</p>
+<p>  8. Renders all elevated objects.</p>
+<p>  9. Overlays top glassmorphic HUD toolbar, telemetry badges, navigation compass, and alert banners.</p>
+
+<h4><code>private void drawBackground(Graphics2D g, int w, int h)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Renders the dark ambient gradient backdrop.</li>
+<li><strong>What it does</strong>: Fills canvas with a gradient from <code>#2A1C0E</code> to <code>#160E07</code>.</li>
+</ul>
+
+<h4><code>private void drawDioramaBase(Graphics2D g, double cx, double cy, double scale)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Renders the 3D floating diorama slab supporting the road network.</li>
+<li><strong>What it does</strong>: Generates a 24-sided polygonal cylinder with extruded cliff faces shaded according to sun angle, topped with a grass surface.</li>
+</ul>
+
+<h4><code>private RoadCorner computeRoadCorner(Junction j, int i, int next, double hw)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Computes intersection corner vertices where adjacent road arms meet.</li>
+<li><strong>What it does</strong>: Calculates the 2D ray intersection of arm edge vectors to form seamless junction corner plazas.</li>
+</ul>
+
+<h4><code>private void drawRoadsAndFootpaths(Graphics2D g, Simulation sim, double cx, double cy, double scale)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Renders the asphalt road surfaces, stone curbs, footpaths, and lane markings.</li>
+<li><strong>What it does</strong>:</li>
+<li>For roundabouts: renders central raised island, circular asphalt ring, entry arms, and outer curved curbs.</li>
+<li>For standard intersections: renders center intersection asphalt polygon, approach arm slabs, curbs, and footpaths.</li>
+<li>Renders yellow double centerlines, dashed white lane dividers, zebra crossings, and stop lines.</li>
+</ul>
+
+<h4><code>private void drawPavedFootpath(...)</code> / <code>private void drawRoadCurb3D(...)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Renders raised sidewalk pavements and roadside stone curbs.</li>
+<li><strong>What it does</strong>: Renders top horizontal paved walkway surfaces and vertical curb faces with proper face winding.</li>
+</ul>
+
+<h4><code>private void drawAsphaltRing(...)</code> / <code>private void drawCurvedCurbAndFootpath(...)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Renders smooth circular geometry for roundabouts.</li>
+<li><strong>What it does</strong>: Subdivides circles into angular segments, rendering asphalt quads and curved curb segments.</li>
+</ul>
+
+<h4><code>private void drawRaisedIsland(...)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Renders central roundabout island.</li>
+<li><strong>What it does</strong>: Extrudes a raised circular stone curb topped with manicured grass and ornamental flowerbed ring.</li>
+</ul>
+
+<h4><code>private void drawCenterDoubleLine(...)</code> / <code>private void drawDashedLaneLine(...)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Renders road lane divider markings.</li>
+<li><strong>What it does</strong>: Renders dual yellow stripes along road centerlines and dashed white lines between adjacent travel lanes.</li>
+</ul>
+
+<h4><code>private void drawZebraCrossing3D(...)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Renders zebra pedestrian crossings across road arms.</li>
+<li><strong>What it does</strong>: Renders white zebra crossing stripes across lanes at <code>CROSSING_OFFSET</code>.</li>
+</ul>
+
+<h4><code>private void drawVehicle3D(Graphics2D g, Vehicle v, double cx, double cy, double scale)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Dispatcher rendering custom 3D models for all 9 vehicle types.</li>
+<li><strong>What it does</strong>:</li>
+</ul>
+<p>  1. Renders ground shadow, vehicle headlights, and accident smoke/cones if wrecked.</p>
+<p>  2. Invokes vehicle-specific rendering methods (<code>drawCar3D</code>, <code>drawTaxi3D</code>, <code>drawBike3D</code>, <code>drawCycle3D</code>, <code>drawBus3D</code>, <code>drawTruck3D</code>, <code>drawPolice3D</code>, <code>drawAmbulance3D</code>, <code>drawFireTruck3D</code>).</p>
+<p>  3. Renders selection highlight bracket and telemetry badge if vehicle is selected.</p>
+
+<h4><code>private void drawSelectionHighlight(...)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Renders visual indicator around user-selected vehicle.</li>
+<li><strong>What it does</strong>: Draws pulsating bounding ring, corner reticle brackets, and an overhead name/speed badge.</li>
+</ul>
+
+<h4>Specific Vehicle 3D Model Renderers:</h4>
+<ul>
+<li><strong><code>drawCar3D</code></strong>: Renders sedan car body, passenger cabin, windows, and 4 wheels.</li>
+<li><strong><code>drawTaxi3D</code></strong>: Renders yellow cab with illuminated roof sign and black/white checkerboard trim.</li>
+<li><strong><code>drawBike3D</code></strong>: Renders motorcycle frame, wheels, handlebars, and rider with helmet.</li>
+<li><strong><code>drawCycle3D</code></strong>: Renders slender bicycle frame, spinning wheels, and cyclist figure.</li>
+<li><strong><code>drawBus3D</code></strong>: Renders transit bus body, destination display LED sign, and passenger windows.</li>
+<li><strong><code>drawTruck3D</code></strong>: Renders heavy semi-truck cab, cargo container trailer, and rear loading doors.</li>
+<li><strong><code>drawPolice3D</code></strong>: Renders black/white police cruiser, door emblem star, and strobe lightbar.</li>
+<li><strong><code>drawAmbulance3D</code></strong>: Renders medical emergency van with Red Cross emblems and flashing strobes.</li>
+<li><strong><code>drawFireTruck3D</code></strong>: Renders crimson red fire truck, chrome trim, roof extension ladder, and siren bar.</li>
+</ul>
+
+<h4>Vehicle Component & Effect Helpers:</h4>
+<ul>
+<li><strong><code>drawAccidentScene3D</code></strong>: Renders yellow hazard flashers, rising smoke particle plumes, and orange/white traffic warning cones around disabled vehicles.</li>
+<li><strong><code>draw4Wheels</code></strong>: Renders 4 dark rubber tires.</li>
+<li><strong><code>drawVehicleShadow</code></strong>: Renders soft translucent elliptical ground contact shadow beneath vehicles.</li>
+<li><strong><code>drawHeadlightBeams</code></strong>: Renders projected translucent yellow/white light beams illuminating road ahead.</li>
+<li><strong><code>drawCabinWindows</code></strong>: Renders tinted glass window panes on vehicle cabins.</li>
+<li><strong><code>drawVehicleLamps</code></strong>: Renders glowing front headlights and rear red brake lamps.</li>
+<li><strong><code>drawEmergencyLightbar</code></strong>: Renders alternating blue/red emergency roof strobes.</li>
+</ul>
+
+<h4><code>private void drawTrafficSignal3D(...)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Renders 3D traffic light posts.</li>
+<li><strong>What it does</strong>: Draws vertical signal post, signal head housing, protective light visors, and illuminated Red, Amber, and Green lens bulbs based on current arm signal state.</li>
+</ul>
+
+<h4><code>private void drawPedestrian3D(...)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Renders pedestrians crossing at zebra crossings.</li>
+<li><strong>What it does</strong>: Draws body, head, and animated swinging legs matching crossing progress.</li>
+</ul>
+
+<h4><code>private void drawFootpathPerson3D(...)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Renders sidewalk community citizens.</li>
+<li><strong>What it does</strong>: Renders walkers with animated strides, conversing pairs with animated gesturing hands, and dog owners with leashes connected to walking pet dogs.</li>
+</ul>
+
+<h4><code>private void drawDog3D(...)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Renders animated 3D pet dog.</li>
+<li><strong>What it does</strong>: Renders dog body, 4 walking legs, snout head, and animated wagging tail.</li>
+</ul>
+
+<h4><code>public void fillQuad3D(...)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Core 3D quad polygon rasterizer with backface culling and directional shading.</li>
+<li><strong>What it does</strong>: Projects 4 world vertices to screen space, calculates signed area for backface culling, applies Lambertian sun shading, and fills the polygon.</li>
+</ul>
+
+<h4><code>public void drawBox3D(...)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Core 3D rectangular prism (box) renderer.</li>
+<li><strong>What it does</strong>: Computes rotated corner coordinates based on heading, and renders 4 vertical side quads and 1 top quad with shading.</li>
+</ul>
+
+<h4><code>private void drawLineQuad3D(...)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Renders an extruded 3D road line segment.</li>
+<li><strong>What it does</strong>: Calculates orthogonal thickness offsets and renders a horizontal quad at height <code>z</code>.</li>
+</ul>
+
+<h4><code>public static boolean isRoadCollision(double x, double y, double clearance, Junction j)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Collision test preventing procedural scenery from clipping roads or sidewalks.</li>
+<li><strong>What it does</strong>: Checks point <code>(x, y)</code> against junction center plaza, roundabout rings, and all arm road corridors with safety clearance.</li>
+</ul>
+
+<h4><code>private void rebuildScenery(Junction j)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Procedurally generates urban scenery tailored to the junction layout.</li>
+<li><strong>What it does</strong>: Scans open sector angles between road arms and places varied buildings, trees, and street lamps without overlapping roads or walkways.</li>
+</ul>
+
+<h4><code>private void drawHUD(Graphics2D g, int width, int height, Simulation sim)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Renders top glassmorphic control and telemetry header bar.</li>
+<li><strong>What it does</strong>: Renders full-width translucent bar, branding emblem, camera mode pill badge, HUD buttons (Isometric, Cinematic, 2D, Orbit, Reset), telemetry pills (Cars count, Active Incidents), and navigation compass.</li>
+</ul>
+
+<h4><code>public void drawAlertBanners(Graphics2D g, int width, int height, Simulation sim)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Renders interactive incident alert notification banners on screen.</li>
+<li><strong>What it does</strong>: Renders top floating alert cards with glowing borders, incident vector icons, title, description, timeout progress bar, and clickable "View Site" camera focus buttons.</li>
+</ul>
+
+<h4><code>private void drawCompass(Graphics2D g, int cx, int cy)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Renders 3D orientation compass.</li>
+<li><strong>What it does</strong>: Renders compass dial and rotating red/white North indicator needle aligned with camera <code>yaw</code>.</li>
+</ul>
+
+<hr/>
+
+<h2>9. <code>Main.java</code></h2>
+
+<p>The desktop application entry point and user interface shell. Implements a responsive layout featuring a card-based control sidebar, interactive telemetry dashboard, and simulation loop.</p>
+
+<h3>Inner Classes</h3>
+<ul>
+<li><strong><code>ScrollableSidebar</code></strong>: Specialized <code>JPanel</code> implementing <code>Scrollable</code> that tracks viewport width to eliminate horizontal scroll bar jitter.</li>
+<li><strong><code>ModernScrollBarUI</code></strong>: Sleek custom scrollbar UI matching the Espresso & Champagne Gold theme.</li>
+<li><strong><code>SimCanvas</code></strong>: Custom Swing panel that delegates painting to <code>Renderer3D.render</code> and hosts mouse controls.</li>
+</ul>
+
+<h3>Fields</h3>
+<ul>
+<li>Color tokens (<code>COLOR_PRIMARY_BROWN</code>, <code>COLOR_PRIMARY_GOLD</code>, <code>BG_SIDEBAR</code>, <code>CARD_BG</code>, <code>CARD_BORDER</code>, <code>ACCENT_CYAN</code>, <code>ACCENT_EMERALD</code>, <code>ACCENT_ROSE</code>, etc.).</li>
+<li>Widgets for flow controls, vehicle override actions, layout selectors, incident monitors, and KPI metrics.</li>
+</ul>
+
+<h3>Functions & Methods</h3>
+<h4><code>Main()</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Main application constructor constructing the entire desktop GUI.</li>
+<li><strong>What it does</strong>:</li>
+</ul>
+<p>  1. Configures window properties, title, minimum size ($1100 \times 720$), and default close operation.</p>
+<p>  2. Initializes <code>Simulation</code> with a 4-Way single-lane junction and creates <code>SimCanvas</code>.</p>
+<p>  3. Constructs the card-based sidebar:</p>
+<ul>
+<li><strong>Branding Header</strong>: Title banner and online status indicator.</li>
+<li><strong>Card 0 (Simulation Flow Control)</strong>: Engine status, Start/Pause/Resume buttons, Reset button, Sim Speed dropdown ($0.5\times \dots 3.0\times$).</li>
+<li><strong>Card 1 (Junction & Traffic Flow)</strong>: Junction layout dropdown, Lane count dropdown, Traffic density dropdown, Pedestrian crowd dropdown, Signal mode dropdown, and Free Left turn checkbox.</li>
+<li><strong>Card 2 (Vehicle Dispatcher)</strong>: Vehicle type selector, manual Spawn button, and quick emergency dispatch buttons (Police, Medic, Fire).</li>
+<li><strong>Card 3 (Selected Vehicle Manual Override)</strong>: Live telemetry card for clicked vehicle, Delete button, Left/Right Lane switch buttons, Emergency Halt button, Nitro Boost button, Force Crash button, and Track Camera button.</li>
+<li><strong>Card 4 (Incidents & Collision Monitor)</strong>: Auto-accident interval dropdown ($12\text{s}, 25\text{s}, 45\text{s}$, or Off), manual Trigger Accident button, incident status badge, and real-time scrollable Alert Feed log.</li>
+<li><strong>Card 5 (Live Simulation Metrics)</strong>: KPI grid (Active Cars, Exited Cars, Avg Wait Time, $\text{CO}_2$ Emissions) and visual per-arm incoming queue progress bars.</li>
+</ul>
+<p>  4. Wraps sidebar in a custom <code>JScrollPane</code> and combines with canvas via a resizable <code>JSplitPane</code>.</p>
+<p>  5. Connects <code>renderer3D.vehicleSelectListener</code> to update override UI and trigger right-click context menus.</p>
+<p>  6. Attaches global keyboard shortcuts (<code>1-6</code>, <code>P</code>, <code>N</code>, <code>M</code>, <code>H</code>, <code>F</code>, <code>A</code>, <code>E</code>, <code>L</code>, <code>C</code>, <code>R</code>, <code>X</code>, <code>SPACE</code>, <code>DELETE</code>).</p>
+<p>  7. Starts 60 FPS Swing animation timer (<code>new Timer(16, ...)</code>), advancing simulation physics via <code>sim.step(dt * simSpeed)</code> and updating statistics.</p>
+
+<h4><code>private void updateFlowStatus()</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Refreshes sidebar flow status indicator label and icon.</li>
+<li><strong>What it does</strong>: Sets label text and color to RUNNING (Green), PAUSED (Amber), or STOPPED (Slate).</li>
+</ul>
+
+<h4><code>private void updateSelectedVehicleUI()</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Refreshes telemetry displayed in the Selected Vehicle Override sidebar card.</li>
+<li><strong>What it does</strong>: Displays vehicle name, ID, speed in km/h, wait time, arm and lane location, and operational status; enables or disables lane change buttons based on available adjacent lanes.</li>
+</ul>
+
+<h4><code>private void showVehicleContextMenu(Vehicle v, int screenX, int screenY)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Displays an interactive popup context menu when a vehicle is selected.</li>
+<li><strong>What it does</strong>: Builds a popup menu offering Delete Vehicle, Switch to Left/Right Lane, Emergency Brake, Nitro Speed Boost, Force Collision, and Track Camera; shows menu at screen coordinates <code>(screenX, screenY)</code>.</li>
+</ul>
+
+<h4><code>private JMenuItem createStyledMenuItem(String text, UiIcon.Type iconType, Color fg)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Factory method for styled popup context menu items.</li>
+<li><strong>What it does</strong>: Creates a <code>JMenuItem</code> styled with vector icon, custom background, and foreground color.</li>
+</ul>
+
+<h4><code>private JPanel createCard(UiIcon.Type iconType, String title, Color accent)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Factory creating styled card containers for sidebar sections.</li>
+<li><strong>What it does</strong>: Builds a rounded, bordered card panel with header icon, title, and divider line.</li>
+</ul>
+
+<h4><code>private JPanel createInputRow(UiIcon.Type iconType, String labelText, JComponent input)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Factory structuring labeled form rows in sidebar cards.</li>
+<li><strong>What it does</strong>: Pairs an icon and label with an interactive control (combo box, text field).</li>
+</ul>
+
+<h4><code>private JComboBox<String> createStyledCombo(String[] items)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Factory creating themed dropdown menus.</li>
+<li><strong>What it does</strong>: Creates a <code>JComboBox</code> with custom dark styling and cell renderer.</li>
+</ul>
+
+<h4><code>private JCheckBox createStyledCheckBox(String text, boolean sel)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Factory creating styled checkboxes.</li>
+<li><strong>What it does</strong>: Returns a themed <code>JCheckBox</code> with custom font and colors.</li>
+</ul>
+
+<h4><code>private JButton createStyledButton(String text, UiIcon.Type iconType, Color bg, Color fg)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Factory creating primary action buttons with hover animations.</li>
+<li><strong>What it does</strong>: Returns a button with vector icon, rounded border, and mouse hover brightness transitions.</li>
+</ul>
+
+<h4><code>private JButton createCompactButton(String text, UiIcon.Type iconType, Color bg, Color fg)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Factory creating compact grid buttons with hover animations.</li>
+<li><strong>What it does</strong>: Creates space-efficient buttons for multi-column button grids.</li>
+</ul>
+
+<h4><code>private JLabel createKpiBox(JPanel parent, UiIcon.Type iconType, String title, String initialVal, Color accent)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Factory creating metric KPI stat display boxes.</li>
+<li><strong>What it does</strong>: Creates a telemetry card with top accent bar, vector icon, title label, and prominent value label; adds it to <code>parent</code> and returns the value label.</li>
+</ul>
+
+<h4><code>private void spawnSelectedVehicle()</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Spawns a vehicle matching the sidebar dispatcher dropdown selection.</li>
+<li><strong>What it does</strong>: Maps dropdown index to the appropriate <code>Vehicle.Type</code> and calls <code>sim.spawn()</code>.</li>
+</ul>
+
+<h4><code>private void switchJunction()</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Rebuilds the simulation when junction layout or lane count is changed.</li>
+<li><strong>What it does</strong>: Preserves current user settings (traffic rate, signal mode, free-left setting, pedestrian density, flow state, auto-accident intervals), instantiates a new <code>Simulation</code> with the new junction geometry, and resets vehicle selection.</li>
+</ul>
+
+<h4><code>private void updateStats()</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Refreshes telemetry KPI labels, incident counters, alert feed, and arm queue bars.</li>
+<li><strong>What it does</strong>: Updates active cars, exit count, average wait, $\text{CO}_2$ emissions, incident counts, syncs <code>alertListModel</code> with <code>sim.alertHistory</code>, updates live telemetry for any selected vehicle, and renders ASCII queue bars (<code>■■■□□□□□</code>) for each arm.</li>
+</ul>
+
+<h4><code>public static void main(String[] a)</code></h4>
+<ul>
+<li><strong>Purpose</strong>: Application entry point.</li>
+<li><strong>What it does</strong>: Calls <code>SwingUtilities.invokeLater(Main::new)</code> to safely instantiate the GUI on the Swing Event Dispatch Thread (EDT).</li>
+</ul>
+
+<hr/>
+
+<h2>Authors & Credits</h2>
+<ul>
+<li><strong>PAARI DK</strong> (24PD26)</li>
+<li><strong>S SUWETHA</strong> (24PD34)</li>
+</ul>
+
+</body>
+</html>
